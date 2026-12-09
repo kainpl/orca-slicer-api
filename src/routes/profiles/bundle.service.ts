@@ -151,7 +151,7 @@ export async function importBundle(zip: Buffer): Promise<BundleSummary> {
     await fs.rm(dir, { recursive: true, force: true });
     throw new AppError(
       400,
-      "Bundle is missing bundle_structure.json — only Printer Preset Bundles (.bbscfg) are supported. Export via File → Export → Export Preset Bundle and pick 'Printer preset bundle'.",
+      "Bundle is missing bundle_structure.json – only Printer Preset Bundles (.bbscfg) are supported. Export via File → Export → Export Preset Bundle and pick 'Printer preset bundle'.",
     );
   }
 

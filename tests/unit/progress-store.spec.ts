@@ -108,7 +108,7 @@ describe("ProgressStore", () => {
     expect(typeof got?.updatedAt).toBe("number");
   });
 
-  it("ignores updates for unstarted ids — start() is required first", () => {
+  it("ignores updates for unstarted ids – start() is required first", () => {
     progressStore.update("never-started", { stage: "x", totalPercent: 50 });
     expect(progressStore.get("never-started")).toBeUndefined();
   });
