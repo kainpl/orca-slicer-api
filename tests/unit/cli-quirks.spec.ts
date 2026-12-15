@@ -15,7 +15,11 @@ import {
   stampLegacyBambuProject,
   stampLegacyBambuVersion,
 } from "../../src/routes/slicing/cli-quirks";
-import { buildSliceArgs } from "../../src/routes/slicing/slicing.service";
+import {
+  buildSliceArgs,
+  materializeSliceProfiles,
+  sliceModel,
+} from "../../src/routes/slicing/slicing.service";
 import type { ProfileJson } from "../../src/routes/slicing/profile-resolver";
 
 const PLA = "Bambu PLA Basic @BBL P3C";
@@ -359,5 +363,107 @@ describe("applyBambuCliQuirks", () => {
     expect(bambuCliQuirksApply("bambu")).toBe(true);
     expect(bambuCliQuirksApply(undefined)).toBe(true);
     expect(bambuCliQuirksApply("orca")).toBe(false);
+  });
+});
+
+// Our slice path hands the quirks the filament profiles as
+// materializeSliceProfiles wrote them (upstream collects them in sliceModel).
+describe("the slice path feeds the quirks", () => {
+  const RED = { name: PLA, type: "filament", filament_colour: ["#BB3D43"] };
+  const BLACK = { name: PLA, type: "filament", filament_colour: ["#000000"] };
+  let dir: string;
+  beforeEach(async () => {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), "cli-quirks-path-"));
+  });
+  afterEach(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  it("returns the filament profiles as written, in the order of their paths", async () => {
+    const inputDir = path.join(dir, "in");
+    await fs.mkdir(inputDir);
+    const out = await materializeSliceProfiles({
+      inputDir,
+      settings: {},
+      basePath: dir,
+      bundledProfilesPath: dir,
+      tempProfiles: {
+        filaments: [Buffer.from(JSON.stringify(RED)), Buffer.from(JSON.stringify(BLACK))],
+      },
+    });
+    expect(out.filamentPaths).toHaveLength(2);
+    expect(out.filamentProfiles.map((f) => f.filament_colour)).toEqual([["#BB3D43"], ["#000000"]]);
+    for (let i = 0; i < 2; i++) {
+      const onDisk = JSON.parse(await fs.readFile(out.filamentPaths[i], "utf8")) as ProfileJson;
+      expect(onDisk).toEqual(out.filamentProfiles[i]);
+    }
+  });
+
+  // The stand-in slicer is a shell script, which Windows cannot spawn; the
+  // sidecar runs on Linux, where this runs.
+  describe.skipIf(process.platform === "win32")("sliceModel", () => {
+    let savedPath: string | undefined;
+    let savedFlavor: string | undefined;
+    beforeEach(async () => {
+      // A stand-in slicer: writes the arguments it was given, one per line,
+      // as the sliced output.
+      const fake = path.join(dir, "fake-slicer.sh");
+      await fs.writeFile(
+        fake,
+        [
+          "#!/bin/sh",
+          'for a in "$@"; do',
+          '  if [ "$prev" = "--outputdir" ]; then out="$a"; fi',
+          '  prev="$a"',
+          "done",
+          'printf \'%s\\n\' "$@" > "$out/plate_1.gcode"',
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+      savedPath = process.env.ORCASLICER_PATH;
+      savedFlavor = process.env.SLICER_FLAVOR;
+      process.env.ORCASLICER_PATH = fake;
+      process.env.SLICER_FLAVOR = "bambu";
+    });
+    afterEach(() => {
+      if (savedPath === undefined) delete process.env.ORCASLICER_PATH;
+      else process.env.ORCASLICER_PATH = savedPath;
+      if (savedFlavor === undefined) delete process.env.SLICER_FLAVOR;
+      else process.env.SLICER_FLAVOR = savedFlavor;
+    });
+
+    async function oldProject(): Promise<Buffer> {
+      const file = path.join(dir, "old.3mf");
+      await new Promise<void>((resolve, reject) => {
+        const out = createWriteStream(file);
+        const zip = archiver("zip");
+        out.on("close", () => resolve());
+        zip.on("error", reject);
+        zip.pipe(out);
+        zip.append(`<model><metadata name="Application">BambuStudio-01.10.01.50</metadata></model>`, {
+          name: "3D/3dmodel.model",
+        });
+        void zip.finalize();
+      });
+      return fs.readFile(file);
+    }
+
+    it("stamps the project and passes each slot's colour to the CLI", async () => {
+      const result = await sliceModel(await oldProject(), "old.3mf", {}, {
+        printer: Buffer.from(JSON.stringify({ name: "Bambu Lab P2S 0.4 nozzle", type: "machine" })),
+        preset: Buffer.from(JSON.stringify({ name: "0.20mm Standard @BBL P2S", type: "process" })),
+        filaments: [Buffer.from(JSON.stringify(RED)), Buffer.from(JSON.stringify(BLACK))],
+      });
+      try {
+        const args = (await fs.readFile(result.gcodes[0], "utf-8")).split("\n");
+        expect(args[args.indexOf("--filament-colour") + 1]).toBe("#BB3D43;#000000");
+        const model = (await Open.file(path.join(result.workdir, "input", "old.3mf"))).files.find(
+          (f) => f.path === "3D/3dmodel.model",
+        );
+        expect((await model!.buffer()).toString()).toContain("BambuStudio-02.00.00.00");
+      } finally {
+        await fs.rm(result.workdir, { recursive: true, force: true });
+      }
+    });
   });
 });
