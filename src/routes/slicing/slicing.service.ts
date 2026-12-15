@@ -15,6 +15,7 @@ import {
   ensureProfileType,
   getDefaultBundledProfilesPath,
   getFilamentLibraryPath,
+  nameFilamentVariants,
   normalizeFromField,
   resolveProfile,
   type ProfileCategory,
@@ -305,6 +306,8 @@ export async function materializeSliceProfiles(args: {
   }
 
   let renamedPrinter: RenamedPrinter | undefined;
+  // The printer as resolved, for the filaments' extruder variants.
+  let printerProfile: ProfileJson | undefined;
   const printerPath = await materializeProfile({
     inputDir: args.inputDir,
     filename: "printer.json",
@@ -320,6 +323,7 @@ export async function materializeSliceProfiles(args: {
     // under a name of its own; the process and the filaments after it need
     // to know which stock preset the CLI will take it for.
     beforeWrite: (printer) => {
+      printerProfile = printer;
       if (
         typeof printer.name === "string" &&
         typeof printer.inherits === "string" &&
@@ -381,7 +385,10 @@ export async function materializeSliceProfiles(args: {
       diskCategoryDir: "filaments",
       bundledProfilesPath: args.bundledProfilesPath,
       libraryProfilesPath: args.libraryProfilesPath,
-      beforeWrite: acceptParent,
+      beforeWrite: (filament) => {
+        acceptParent(filament);
+        nameFilamentVariants(filament, printerProfile);
+      },
     });
     if (p) filamentPaths.push(p);
   }
