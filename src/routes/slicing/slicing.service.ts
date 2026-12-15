@@ -21,6 +21,7 @@ import {
   type ProfileCategory,
   type ProfileJson,
 } from "./profile-resolver";
+import { applyBambuCliQuirks } from "./cli-quirks";
 import { progressStore, parseProgressLine } from "./progress-store";
 import { resolveBundlePresetPath } from "../profiles/bundle.service";
 
@@ -108,9 +109,10 @@ export async function sliceModel(
   let printerPath: string | undefined;
   let presetPath: string | undefined;
   let filamentPaths: string[];
+  let filamentProfiles: ProfileJson[];
 
   try {
-    ({ printerPath, presetPath, filamentPaths } = await materializeSliceProfiles({
+    ({ printerPath, presetPath, filamentPaths, filamentProfiles } = await materializeSliceProfiles({
       inputDir,
       settings,
       tempProfiles,
@@ -123,10 +125,17 @@ export async function sliceModel(
     throw error;
   }
 
+  // CLI quirks (cli-quirks.ts): the pre-2.0 stamp, then the slot colors.
+  // Bambu Studio CLI only; the OrcaSlicer image slices as it always did.
+  const colors = await applyBambuCliQuirks(inPath, filamentProfiles, {
+    processLoaded: Boolean(printerPath && presetPath),
+  });
+
   const args = buildSliceArgs({
     settings,
     filamentMap,
     nozzleVolumeType,
+    filamentColours: colors ?? undefined,
     printerPath,
     presetPath,
     filamentPaths,
@@ -263,6 +272,8 @@ export interface SliceProfilePaths {
   printerPath: string | undefined;
   presetPath: string | undefined;
   filamentPaths: string[];
+  // The filament profiles as written, one per path, for the CLI quirks.
+  filamentProfiles: ProfileJson[];
 }
 
 /**
@@ -281,6 +292,7 @@ export async function materializeSliceProfiles(args: {
   libraryProfilesPath?: string;
 }): Promise<SliceProfilePaths> {
   const filamentPaths: string[] = [];
+  const filamentProfiles: ProfileJson[] = [];
 
   // Bundle selectors take precedence over the flat-disk diskName lookup
   // when set: settings.bundle picks the .bbscfg the rest of the names
@@ -374,6 +386,7 @@ export async function materializeSliceProfiles(args: {
       ? bundleFilamentPaths.map((p) => ({ directPath: p }))
       : diskFilamentNames.map((n) => ({ diskName: n }));
   for (let i = 0; i < filamentSpecs.length; i++) {
+    let written: ProfileJson | undefined;
     const p = await materializeProfile({
       inputDir: args.inputDir,
       filename: `filament_${i + 1}.json`,
@@ -388,12 +401,16 @@ export async function materializeSliceProfiles(args: {
       beforeWrite: (filament) => {
         acceptParent(filament);
         nameFilamentVariants(filament, printerProfile);
+        written = filament;
       },
     });
-    if (p) filamentPaths.push(p);
+    if (p && written) {
+      filamentPaths.push(p);
+      filamentProfiles.push(written);
+    }
   }
 
-  return { printerPath, presetPath, filamentPaths };
+  return { printerPath, presetPath, filamentPaths, filamentProfiles };
 }
 
 /**
@@ -547,6 +564,7 @@ export function buildSliceArgs(opts: {
   settings: SlicingSettings;
   filamentMap?: string[];
   nozzleVolumeType?: string[];
+  filamentColours?: string[];
   printerPath?: string;
   presetPath?: string;
   filamentPaths: string[];
@@ -557,6 +575,7 @@ export function buildSliceArgs(opts: {
     settings,
     filamentMap,
     nozzleVolumeType,
+    filamentColours,
     printerPath,
     presetPath,
     filamentPaths,
@@ -588,6 +607,13 @@ export function buildSliceArgs(opts: {
     // OrcaSlicer / BambuStudio CLI expects ALL filament profiles in a single
     // --load-filaments arg, semicolon-separated, in plate slot order.
     args.push("--load-filaments", filamentPaths.join(";"));
+  }
+
+  if (filamentColours && filamentColours.length > 0) {
+    // The slot colors, one per loaded filament (bambuddy#3825). Without them
+    // the CLI drops the prime tower whenever every slot uses the same preset;
+    // with them it also recomputes the flush volumes, as the GUI does.
+    args.push("--filament-colour", filamentColours.join(";"));
   }
 
   if (filamentMap && filamentMap.length > 0) {
