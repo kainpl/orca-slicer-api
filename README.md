@@ -50,7 +50,7 @@ If you want to build the image locally instead use:
 ```bash
 git clone https://github.com/AFKFelix/orca-slicer-api.git
 cd orca-slicer-api
-docker build --build-arg ORCA_VERSION=2.5.0 -t orca-slicer-api .
+docker build --build-arg ORCA_VERSION=2.5.4 -t orca-slicer-api .
 docker run -d -p 3000:3000 --name orca-slicer-api orca-slicer-api
 ```
 
@@ -82,10 +82,10 @@ curl http://localhost:3001/health
 `Dockerfile.bambu-studio` reuses the same Node wrapper as the OrcaSlicer
 image — BambuStudio's CLI accepts the same `--load-settings` / `--slice`
 flags, so only the bundled AppImage and a few env vars differ. Pin the
-BambuStudio version with `BAMBU_VERSION=02.09.01.70 docker compose ...`
+BambuStudio version with `BAMBU_VERSION=02.09.02.65 docker compose ...`
 (Ubuntu 22.04 AppImage variant — Fedora was dropped upstream after v02.06.x).
 
-OrcaSlicer 2.5.0 ships its presets as binary `.opc` caches. The Orca image
+OrcaSlicer 2.5.0 and later ship their presets as binary `.opc` caches. The Orca image
 also fetches the BBL JSON profiles from the same `v${ORCA_VERSION}` source
 tag for the API's inheritance resolver, keeping the CLI's caches intact.
 Both production and test images use this separate profile directory.

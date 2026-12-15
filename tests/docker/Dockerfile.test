@@ -1,6 +1,6 @@
 FROM ubuntu:24.04
 
-ARG ORCA_VERSION=2.5.0
+ARG ORCA_VERSION=2.5.4
 WORKDIR /app
 
 RUN apt-get update \
@@ -22,7 +22,7 @@ RUN apt-get update \
 	&& rm -rf /var/lib/apt/lists/*
 
 RUN set -eu; echo "Downloading AMD64 AppImage from OrcaSlicer/OrcaSlicer..."; \
-	curl -fL -o orca.AppImage "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_VERSION}.AppImage"; \
+	curl -fL --retry 10 --retry-all-errors --retry-delay 30 -o orca.AppImage "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_VERSION}.AppImage"; \
 	chmod +x orca.AppImage; \
 	./orca.AppImage --appimage-extract; \
 	rm orca.AppImage

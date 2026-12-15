@@ -1,22 +1,35 @@
 FROM node:22-bookworm AS build
 
-ARG ORCA_VERSION=2.5.0
+ARG ORCA_VERSION=2.5.4
 ARG TARGETARCH
 
 WORKDIR /app
 
 # OrcaSlicer publishes official Ubuntu 24.04 AppImages for both architectures.
+# GitHub's release downloads answer 504 at times, for minutes; the retries
+# ride that out. The AppImages since OrcaSlicer 2.5.0 / BambuStudio 02.09
+# unpack with 700 directories; chmod opens them so the image runs as a
+# non-root user, and the checks stop a build that would not, or that
+# extracted no slicer.
 RUN set -eu; \
     case "$TARGETARCH" in \
         amd64) ARCH_SUFFIX="" ;; \
         arm64) ARCH_SUFFIX="_aarch64" ;; \
         *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
-    curl -fL -o orca.AppImage "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404${ARCH_SUFFIX}_V${ORCA_VERSION}.AppImage"; \
+    curl -fL --retry 10 --retry-all-errors --retry-delay 30 -o orca.AppImage "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404${ARCH_SUFFIX}_V${ORCA_VERSION}.AppImage"; \
     chmod +x orca.AppImage; \
-    ./orca.AppImage --appimage-extract; \
+    ./orca.AppImage --appimage-extract > /dev/null; \
+    rm orca.AppImage; \
     chmod -R a+rX squashfs-root; \
-    rm orca.AppImage
+    if [ -n "$(find squashfs-root -type d ! -perm -o=rx)" ]; then \
+        echo "ERROR: squashfs-root has directories other users cannot enter" >&2; \
+        exit 1; \
+    fi; \
+    if [ ! -x squashfs-root/AppRun ]; then \
+        echo "ERROR: the extracted AppImage has no AppRun" >&2; \
+        exit 1; \
+    fi
 
 # Orca 2.5+ ships packed .opc caches instead of preset JSON. The wrapper's
 # inheritance resolver needs the JSON from the SAME release, separately from
