@@ -74,11 +74,12 @@ router.post(
         modelSourceFromUpload(modelFile),
         modelFile.originalname,
         req.body as SlicingSettings,
+        // Typed, not cast: a misspelt key would drop the uploads unseen.
         {
           printer: files["printerProfile"]?.[0]?.buffer,
           preset: files["presetProfile"]?.[0]?.buffer,
           filaments: files["filamentProfile"]?.map((f) => f.buffer) ?? [],
-        } as UploadedProfiles,
+        } satisfies UploadedProfiles,
       );
     } finally {
       // No-op once sliceModel has moved the upload into its workdir; the
