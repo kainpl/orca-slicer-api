@@ -34,12 +34,13 @@ RUN set -eu; \
     for attempt in 1 2 3 4 5 6; do \
         rm -rf /tmp/orca-source; \
         git clone --depth 1 --filter=blob:none --sparse --branch "v${ORCA_VERSION}" \
-            https://github.com/OrcaSlicer/OrcaSlicer.git /tmp/orca-source && break; \
+            https://github.com/OrcaSlicer/OrcaSlicer.git /tmp/orca-source \
+        && git -C /tmp/orca-source sparse-checkout set \
+            resources/profiles/BBL resources/profiles/OrcaFilamentLibrary \
+        && break; \
         if [ "$attempt" = 6 ]; then exit 1; fi; \
         sleep 30; \
     done; \
-    git -C /tmp/orca-source sparse-checkout set \
-        resources/profiles/BBL resources/profiles/OrcaFilamentLibrary; \
     mkdir -p /app/bundled-profiles; \
     cp /tmp/orca-source/resources/profiles/BBL.json /app/bundled-profiles/; \
     cp -r /tmp/orca-source/resources/profiles/BBL /app/bundled-profiles/; \
