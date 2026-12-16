@@ -482,6 +482,7 @@ export function startProgressReader(
 ): { close: () => void } {
   let buffer = "";
   let closed = false;
+  let opened = false;
   // Opening the FIFO's read end ('r' = O_RDONLY) blocks until the slicer
   // opens the write end, and Node runs that open() in one of libuv's four
   // worker threads. A non-blocking open would see EOF at once, before the
@@ -490,6 +491,9 @@ export function startProgressReader(
   const stream = createReadStream(fifoPath, {
     flags: "r",
     encoding: "utf-8",
+  });
+  stream.once("open", () => {
+    opened = true;
   });
   stream.on("data", (chunk: string | Buffer) => {
     if (closed) return;
@@ -521,15 +525,36 @@ export function startProgressReader(
       closed = true;
       // The slicer may never have opened the write end: it exited first, or
       // its build ignores --pipe (Bambu Studio and OrcaSlicer only write the
-      // pipe on Linux). The read open() above is then still blocked in a
-      // worker thread, and destroy() can't cancel it; four of those and every
-      // fs call in the sidecar, /health included, waits forever. Opening the
-      // write end once lets that open() return, and the reader sees EOF.
-      // ENXIO (no reader waiting) and ENOENT (FIFO gone) leave nothing to do.
-      try {
-        closeSync(openSync(fifoPath, fsConstants.O_WRONLY | fsConstants.O_NONBLOCK));
-      } catch {
-        // nothing was waiting on the FIFO
+      // pipe on Linux). The read open() above has then not returned, and
+      // destroy() can't cancel it: it is blocked in a worker thread, or still
+      // queued for one while the pool is busy with other slices. Four of those
+      // and every fs call in the sidecar, /health included, waits forever.
+      //
+      // So a write end is held until that open() is over: O_RDWR never blocks
+      // on a Linux FIFO, and lets the open() return whenever it runs, now or
+      // once it gets a worker. A one-shot O_WRONLY open would release only an
+      // open() already in the kernel (upstream's fix; ENXIO otherwise). The
+      // hold goes once the stream has opened, failed (the FIFO is gone) or
+      // closed, so the reader sees EOF. Not when the stream had opened before
+      // close(): the slicer's own write end has closed, and a hold would keep
+      // a pending read() from ever seeing EOF. ENOENT: the FIFO is gone.
+      if (!opened) {
+        let hold: number | undefined;
+        try {
+          hold = openSync(fifoPath, fsConstants.O_RDWR | fsConstants.O_NONBLOCK);
+        } catch {
+          hold = undefined;
+        }
+        if (hold !== undefined) {
+          const release = () => {
+            if (hold === undefined) return;
+            closeSync(hold);
+            hold = undefined;
+          };
+          stream.once("open", release);
+          stream.once("error", release);
+          stream.once("close", release);
+        }
       }
       stream.destroy();
     },
