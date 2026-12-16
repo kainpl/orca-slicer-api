@@ -54,7 +54,8 @@ router.post(
     { name: "file", maxCount: 1 },
     { name: "printerProfile", maxCount: 1 },
     { name: "presetProfile", maxCount: 1 },
-    { name: "filamentProfile", maxCount: 1 },
+    // As the synchronous route: one filament profile per AMS slot.
+    { name: "filamentProfile", maxCount: 16 },
   ]),
   async (req, res) => {
     if (!req.files || Array.isArray(req.files)) {
@@ -81,11 +82,13 @@ router.post(
 
     const modelFile = files["file"][0];
     const settings = req.body as SlicingSettings;
-    const tempProfiles = {
+    // Typed, not cast: a cast let a `filament:` key the service never reads
+    // drop every uploaded filament profile.
+    const tempProfiles: UploadedProfiles = {
       printer: files["printerProfile"]?.[0]?.buffer,
       preset: files["presetProfile"]?.[0]?.buffer,
-      filament: files["filamentProfile"]?.[0]?.buffer,
-    } as UploadedProfiles;
+      filaments: files["filamentProfile"]?.map((f) => f.buffer) ?? [],
+    };
 
     void processSliceJob(requestId, modelFile, settings, tempProfiles);
 

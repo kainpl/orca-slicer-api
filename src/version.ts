@@ -25,5 +25,6 @@
 //      variants named from the printer; with Bambu Studio, a 1.5–2.0
 //      project keeps its tree supports and same-name filaments with colours
 //      keep the prime tower; a bundle id the import did not give, and a stored
-//      profile name in a slice that is not letters and digits, are refused 400.
+//      profile name in a slice that is not letters and digits, are refused 400;
+//      `/slice-async` slices with every uploaded filament profile, as `/slice`.
 export const SIDECAR_VERSION = 3;
