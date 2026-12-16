@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "child_process";
 import {
   promises as fs,
@@ -160,10 +160,13 @@ describe.runIf(LINUX && !OPEN_BLOCKS)("progress reader", () => {
     const reader = startProgressReader(fifo, "split");
     progressStore.start("split");
     const writeEnd = slicerOpens(fifo) as number;
+    const first = Buffer.from(JSON.stringify({ message: "Start", total_percent: 5 }) + "\n");
     const line = Buffer.from(JSON.stringify({ message: "Génération", total_percent: 12 }) + "\n");
     const cut = line.indexOf(Buffer.from("é")) + 1; // after the first of its two bytes
-    writeSync(writeEnd, line.subarray(0, cut));
-    await sleep(100); // the event loop reads this part
+    // One write: a whole line, then the first byte of "é". Once that line is
+    // in the store, the event loop has read the byte too.
+    writeSync(writeEnd, Buffer.concat([first, line.subarray(0, cut)]));
+    await vi.waitFor(() => expect(progressStore.get("split")?.totalPercent).toBe(5), { timeout: 5000, interval: 5 });
     writeSync(writeEnd, line.subarray(cut));
     closeSync(writeEnd);
     reader.close(); // and close() the rest

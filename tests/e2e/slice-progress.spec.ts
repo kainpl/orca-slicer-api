@@ -23,10 +23,12 @@ describe("Slice progress", () => {
 
 describe("Asynchronous slicing", () => {
   // One filament profile, as the project has one filament: Bambu Studio's CLI
-  // (02.09.01.70 and 02.09.02.65 alike) ends in SIGSEGV when given more
-  // filaments than the project uses. That the route hands every uploaded
-  // profile to the slicer is a unit test (async-slice-filaments.spec.ts).
-  it("slices with uploaded profiles", async () => {
+  // (02.09.01.70 and 02.09.02.65 alike) ended in SIGSEGV when given two
+  // filament profiles for this one-filament project. That the route hands
+  // every uploaded profile to the slicer is a unit test
+  // (async-slice-filaments.spec.ts); here the G-code shows the uploaded
+  // filament (PETG) in place of the project's own (PLA).
+  it("slices with the uploaded profiles", async () => {
     const accepted = await request
       .post("/slice-async")
       .attach("file", input("Cube.3mf"), "Cube.3mf")
@@ -44,5 +46,16 @@ describe("Asynchronous slicing", () => {
     }
     expect(body.message ?? "", "the job's failure").toBe("");
     expect(status).toBe("completed");
+
+    const result = await request
+      .get(`/slice-async/${accepted.body.requestId}/result`)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect((result.body as Buffer).toString("utf-8")).toMatch(/^; filament_type = PETG\b/m);
   }, 180000);
 });
