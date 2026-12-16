@@ -7,7 +7,7 @@ WORKDIR /app
 
 # OrcaSlicer publishes official Ubuntu 24.04 AppImages for both architectures.
 # GitHub's release downloads answer 504 at times, for minutes; the retries
-# ride that out. The AppImages since OrcaSlicer 2.5.0 / BambuStudio 02.09
+# here and on the profile clone below ride that out. The AppImages since OrcaSlicer 2.5.0 / BambuStudio 02.09
 # unpack with 700 directories; chmod opens them so the image runs as a
 # non-root user, and the checks stop a build that would not, or that
 # extracted no slicer.
@@ -43,8 +43,13 @@ RUN set -eu; \
 # build if upstream moves either tree, instead of producing an image that
 # silently lists nothing.
 RUN set -eu; \
-    git clone --depth 1 --filter=blob:none --sparse --branch "v${ORCA_VERSION}" \
-        https://github.com/OrcaSlicer/OrcaSlicer.git /tmp/orca-source; \
+    for attempt in 1 2 3 4 5 6; do \
+        rm -rf /tmp/orca-source; \
+        git clone --depth 1 --filter=blob:none --sparse --branch "v${ORCA_VERSION}" \
+            https://github.com/OrcaSlicer/OrcaSlicer.git /tmp/orca-source && break; \
+        if [ "$attempt" = 6 ]; then exit 1; fi; \
+        sleep 30; \
+    done; \
     git -C /tmp/orca-source sparse-checkout set \
         resources/profiles/BBL resources/profiles/OrcaFilamentLibrary; \
     mkdir -p /app/bundled-profiles; \

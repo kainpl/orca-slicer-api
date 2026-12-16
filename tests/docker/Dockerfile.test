@@ -25,13 +25,19 @@ RUN set -eu; echo "Downloading AMD64 AppImage from OrcaSlicer/OrcaSlicer..."; \
 	curl -fL --retry 10 --retry-all-errors --retry-delay 30 -o orca.AppImage "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA_VERSION}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA_VERSION}.AppImage"; \
 	chmod +x orca.AppImage; \
 	./orca.AppImage --appimage-extract; \
+	chmod -R a+rX squashfs-root; \
 	rm orca.AppImage
 
 # Match production: the CLI ships .opc caches, but the API resolves JSON —
 # the vendor's tree and, beside it, OrcaSlicer's filament library.
 RUN set -eu; \
-    git clone --depth 1 --filter=blob:none --sparse --branch "v${ORCA_VERSION}" \
-        https://github.com/OrcaSlicer/OrcaSlicer.git /tmp/orca-source; \
+    for attempt in 1 2 3 4 5 6; do \
+        rm -rf /tmp/orca-source; \
+        git clone --depth 1 --filter=blob:none --sparse --branch "v${ORCA_VERSION}" \
+            https://github.com/OrcaSlicer/OrcaSlicer.git /tmp/orca-source && break; \
+        if [ "$attempt" = 6 ]; then exit 1; fi; \
+        sleep 30; \
+    done; \
     git -C /tmp/orca-source sparse-checkout set \
         resources/profiles/BBL resources/profiles/OrcaFilamentLibrary; \
     mkdir -p /app/bundled-profiles; \

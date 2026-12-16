@@ -63,6 +63,7 @@ RUN set -eu; echo "Resolving BambuStudio v${BAMBU_VERSION} Ubuntu 22.04 AppImage
 	curl -fL --retry 10 --retry-all-errors --retry-delay 30 -o bambu.AppImage "$BAMBU_URL"; \
 	chmod +x bambu.AppImage; \
 	./bambu.AppImage --appimage-extract; \
+	chmod -R a+rX squashfs-root; \
 	rm bambu.AppImage
 
 COPY package*.json ./

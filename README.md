@@ -106,7 +106,7 @@ library.
 > upstream [OrcaSlicer#12426](https://github.com/SoftFever/OrcaSlicer/issues/12426)
 > (segfault on painted multi-extruder files) and
 > [OrcaSlicer#13386](https://github.com/SoftFever/OrcaSlicer/issues/13386)
-> (parameter-range strict-validation reject). The 2.5.0 image passes our
+> (parameter-range strict-validation reject). The current image passes our
 > STL/3MF and profile-resolution checks, but the two Bambu-specific H2D
 > bundle slicing cases remain excluded from the Orca test run; those cases
 > are not certified by this update. Bambu Studio is recommended — the `bambu-studio-api` service
