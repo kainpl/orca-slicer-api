@@ -1,4 +1,6 @@
-import { promises as fs, createReadStream, openSync, closeSync, constants as fsConstants } from "fs";
+import { promises as fs, openSync, closeSync, readSync, constants as fsConstants } from "fs";
+import { Socket } from "net";
+import { StringDecoder } from "string_decoder";
 import * as path from "path";
 import * as os from "os";
 import { spawn, execFile } from "child_process";
@@ -165,8 +167,10 @@ export async function sliceModel(
       await new Promise<void>((resolve, reject) => {
         execFile("mkfifo", [fifoPath as string], (err) => (err ? reject(err) : resolve()));
       });
-      args.push("--pipe", fifoPath);
+      // The reader first: the slicer is told of the pipe only once its read
+      // end is open.
       progressReader = startProgressReader(fifoPath, requestId);
+      args.push("--pipe", fifoPath);
     } catch (err) {
       // FIFO creation is best-effort — if it fails (e.g. mkfifo missing,
       // unsupported FS), fall back to the no-progress path rather than
@@ -456,25 +460,28 @@ export async function getMetaDataFromFile(
 }
 
 /**
- * Build a useful `causeMessage` for an AppError when the slicer CLI exited
- * non-zero. The default `execFile` error message is just
- * `Command failed: <full cmdline>` — useless for diagnosing why the slicer
- * rejected the input. Slicer CLIs print actual reasons (range checks,
- * profile compat failures, missing keys) to **stderr**, occasionally with
- * additional context on stdout. Combine them, prefer stderr (where the
- * meaningful diagnostic lives), and trim aggressively so massive G-code
- * dumps from successful-but-late failures don't blow out the response.
- */
-/**
- * Spawn a non-blocking reader for the slicer's progress FIFO. Each line
- * is parsed and pushed into the ProgressStore. Returns a closer; the
- * caller is responsible for invoking it on slice exit (success OR
- * failure) so the read stream doesn't leak.
+ * Open the read end of the slicer's progress FIFO and parse each line into
+ * the ProgressStore. Returns a closer; the caller invokes it on slice exit
+ * (success OR failure). Throws when the FIFO cannot be opened, so the caller
+ * slices without `--pipe`.
  *
- * The FIFO is opened *after* `--pipe` is on the args list — orca creates
- * the writer side when it spawns, and createReadStream on a missing FIFO
- * would ENOENT. mkfifo runs synchronously beforehand so the read open
- * always finds the FIFO present even if the slicer is slow to attach.
+ * Both slicers open the write end O_WRONLY|O_NONBLOCK, which fails while no
+ * reader has the FIFO open; they retry for about a second and then slice
+ * without progress. So the read end is open before the slicer starts: the
+ * open is non-blocking, and returns at once with no writer.
+ *
+ * The FIFO is read through the event loop (a net.Socket over the
+ * descriptor), never in one of libuv's worker threads. A blocking reader
+ * (fs.createReadStream) held a worker for as long as the slicer ran, and
+ * for good when the slicer never opened the pipe: four of them took the
+ * whole pool, and every fs call in the sidecar, /health included, waited
+ * (bambuddy#3805). Before any writer has opened the FIFO, Linux reports
+ * neither data nor end of file on it, so the reader waits; it ends when
+ * the slicer's write end closes.
+ *
+ * close() first takes what the slicer wrote and the event loop has not read
+ * yet: the slicer's exit can be seen before its last lines, and the last is
+ * the terminal frame a final poll should still see.
  */
 export function startProgressReader(
   fifoPath: string,
@@ -482,22 +489,17 @@ export function startProgressReader(
 ): { close: () => void } {
   let buffer = "";
   let closed = false;
-  let opened = false;
-  // Opening the FIFO's read end ('r' = O_RDONLY) blocks until the slicer
-  // opens the write end, and Node runs that open() in one of libuv's four
-  // worker threads. A non-blocking open would see EOF at once, before the
-  // slicer has started, and lose all progress; so the open blocks, and
-  // close() releases it when the slicer never got that far (bambuddy#3805).
-  const stream = createReadStream(fifoPath, {
-    flags: "r",
-    encoding: "utf-8",
-  });
-  stream.once("open", () => {
-    opened = true;
-  });
-  stream.on("data", (chunk: string | Buffer) => {
-    if (closed) return;
-    buffer += typeof chunk === "string" ? chunk : chunk.toString("utf-8");
+  const fd = openSync(fifoPath, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK);
+  let stream: Socket;
+  try {
+    stream = new Socket({ fd, readable: true, writable: false });
+  } catch (err) {
+    closeSync(fd);
+    throw err;
+  }
+  stream.setEncoding("utf-8");
+  const take = (text: string) => {
+    buffer += text;
     let nl: number;
     while ((nl = buffer.indexOf("\n")) !== -1) {
       const line = buffer.slice(0, nl);
@@ -513,58 +515,50 @@ export function startProgressReader(
         });
       }
     }
+  };
+  stream.on("data", (chunk: string | Buffer) => {
+    if (closed) return;
+    take(typeof chunk === "string" ? chunk : chunk.toString("utf-8"));
   });
   stream.on("error", (err) => {
-    // Reader errors must not bubble — progress is best-effort. Common
-    // case: slicer exits before writing anything, FIFO read end gets
-    // EBADF when we close the write side without flushing.
+    // Progress is best-effort: a read error must not fail the slice.
     console.warn(`Progress FIFO read error (${requestId}): ${err.message}`);
   });
   return {
     close: () => {
-      closed = true;
-      // The slicer may never have opened the write end: it exited first, or
-      // its build ignores --pipe (Bambu Studio and OrcaSlicer only write the
-      // pipe on Linux). The read open() above has then not returned, and
-      // destroy() can't cancel it: it is blocked in a worker thread, or still
-      // queued for one while the pool is busy with other slices. Four of those
-      // and every fs call in the sidecar, /health included, waits forever.
-      //
-      // So a write end is held until that open() is over: O_RDWR never blocks
-      // on a Linux FIFO, and lets the open() return whenever it runs, now or
-      // once it gets a worker. A one-shot O_WRONLY open would release only an
-      // open() already in the kernel (upstream's fix; ENXIO otherwise). The
-      // hold goes once the stream has opened, failed (the FIFO is gone) or
-      // closed, so the reader sees EOF. Not when the stream had opened before
-      // close(): the slicer's own write end has closed, and a hold would keep
-      // a pending read() from ever seeing EOF. Not when the stream is already
-      // destroyed either: its open() failed, and those events will not come
-      // again, so a hold would never be released; or an earlier close() holds
-      // one already, and a second would add nothing.
-      // ENOENT: the FIFO is gone.
-      if (!opened && !stream.destroyed) {
-        let hold: number | undefined;
+      if (closed) return;
+      // The descriptor is still the socket's only while the stream is not
+      // destroyed (it closes it on end of file); never read a number that
+      // may since name another file. Non-blocking: EAGAIN or 0 ends it.
+      if (!stream.destroyed) {
+        const chunk = Buffer.alloc(64 * 1024);
+        const decoder = new StringDecoder("utf-8");
         try {
-          hold = openSync(fifoPath, fsConstants.O_RDWR | fsConstants.O_NONBLOCK);
+          let n: number;
+          while ((n = readSync(fd, chunk, 0, chunk.length, null)) > 0) {
+            take(decoder.write(chunk.subarray(0, n)));
+          }
         } catch {
-          hold = undefined;
-        }
-        if (hold !== undefined) {
-          const release = () => {
-            if (hold === undefined) return;
-            closeSync(hold);
-            hold = undefined;
-          };
-          stream.once("open", release);
-          stream.once("error", release);
-          stream.once("close", release);
+          // EAGAIN: nothing more until a writer writes. Best-effort.
         }
       }
+      closed = true;
+      // Closes the read end, whether the slicer opened the pipe or not.
       stream.destroy();
     },
   };
 }
 
+/**
+ * Build a useful `causeMessage` for an AppError when the slicer CLI exited
+ * non-zero. The default `execFile` error message is just
+ * `Command failed: <full cmdline>` — useless for diagnosing why the slicer
+ * rejected the input. Slicer CLIs print actual reasons (range checks,
+ * profile compat failures, missing keys) to **stderr**, occasionally with
+ * additional context on stdout. Combine them, prefer stderr (where the
+ * meaningful diagnostic lives), and trim aggressively so massive G-code
+ * dumps from successful-but-late failures don't blow out the response.
+ */
 function formatCliFailure(
   err: unknown,
   stdout: string,
