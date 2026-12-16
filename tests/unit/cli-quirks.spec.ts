@@ -465,5 +465,23 @@ describe("the slice path feeds the quirks", () => {
         await fs.rm(result.workdir, { recursive: true, force: true });
       }
     });
+
+    it("leaves a project sliced with its own settings unstamped and passes no colours", async () => {
+      // No printer and process preset: no --load-settings, so the CLI keeps
+      // the file's own settings and its old-params conversion must still run.
+      const result = await sliceModel(await oldProject(), "old.3mf", {}, {
+        filaments: [Buffer.from(JSON.stringify(RED)), Buffer.from(JSON.stringify(BLACK))],
+      });
+      try {
+        const args = (await fs.readFile(result.gcodes[0], "utf-8")).split("\n");
+        expect(args).not.toContain("--filament-colour");
+        const model = (await Open.file(path.join(result.workdir, "input", "old.3mf"))).files.find(
+          (f) => f.path === "3D/3dmodel.model",
+        );
+        expect((await model!.buffer()).toString()).toContain("BambuStudio-01.10.01.50");
+      } finally {
+        await fs.rm(result.workdir, { recursive: true, force: true });
+      }
+    });
   });
 });

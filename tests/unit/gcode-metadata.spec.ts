@@ -107,6 +107,20 @@ describe("G-code metadata extraction", () => {
     expect(data.filamentUsedMm).toBe(12316.26);
   });
 
+  it("rounds the sum to hundredths", async () => {
+    // 1.1 + 2.2 is 3.3000000000000003 in binary floating point.
+    const data = await getMetaDataFromFile(
+      await gcodeFile(
+        `; filament used [mm] = 1.1, 2.2
+; filament used [g] = 1.1, 2.2
+` + CONFIG_BLOCK_NOISE,
+      ),
+    );
+
+    expect(data.filamentUsedG).toBe(3.3);
+    expect(data.filamentUsedMm).toBe(3.3);
+  });
+
   it("sums OrcaSlicer's per-filament values", async () => {
     // OrcaSlicer separates with ", " and writes 0 for an unused filament.
     const data = await getMetaDataFromFile(
