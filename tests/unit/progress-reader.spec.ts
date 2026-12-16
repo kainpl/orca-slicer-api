@@ -7,6 +7,17 @@ import { startProgressReader } from "../../src/routes/slicing/slicing.service";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// libuv's worker pool: four, unless UV_THREADPOOL_SIZE sets it. The tests that
+// fill it on purpose size themselves to it, and check that it is full, so a
+// larger pool cannot let them pass without their scenario.
+const POOL = Number(process.env.UV_THREADPOOL_SIZE) || 4;
+
+// Whether every worker is taken: an fs call cannot start. The call stays
+// queued and answers once a worker is free.
+function poolFull(dir: string): Promise<boolean> {
+  return Promise.race([fs.access(dir).then(() => false), sleep(50).then(() => true)]);
+}
+
 // Whether a reader's open() is still waiting on the FIFO: a non-blocking open
 // of the write end succeeds only then (ENXIO otherwise) -- and releases it.
 function readerWaiting(fifo: string): boolean {
@@ -30,8 +41,8 @@ describe.skipIf(process.platform === "win32")("progress reader", () => {
   it("frees its worker thread when the slicer never opens the FIFO", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "progress-reader-"));
     try {
-      // One more than libuv's default pool of four.
-      for (let i = 0; i < 5; i++) {
+      // One more than libuv's pool.
+      for (let i = 0; i < POOL + 1; i++) {
         const fifo = path.join(dir, `progress${i}.fifo`);
         execFileSync("mkfifo", [fifo]);
         const reader = startProgressReader(fifo, `req${i}`);
@@ -49,7 +60,7 @@ describe.skipIf(process.platform === "win32")("progress reader", () => {
   }, 20000);
 
   it("frees a reader whose open() was still queued for a worker", async () => {
-    // Four other slices' readers hold libuv's whole pool, so this slice's
+    // Other slices' readers hold libuv's whole pool, so this slice's
     // open() has not reached the kernel when its slicer fails and close()
     // runs. A one-shot write open finds no reader then, and the open() would
     // block for good once it got a worker.
@@ -57,16 +68,17 @@ describe.skipIf(process.platform === "win32")("progress reader", () => {
     try {
       for (let round = 0; round < 3; round++) {
         const others = [];
-        for (let j = 0; j < 4; j++) {
+        for (let j = 0; j < POOL; j++) {
           const fifo = path.join(dir, `busy${round}-${j}.fifo`);
           execFileSync("mkfifo", [fifo]);
           others.push({ fifo, reader: startProgressReader(fifo, `busy${round}-${j}`) });
         }
-        await sleep(100); // the four opens hold the four workers
+        await sleep(100); // their opens hold every worker
         const fifo = path.join(dir, `failed${round}.fifo`);
         execFileSync("mkfifo", [fifo]);
         const reader = startProgressReader(fifo, `failed${round}`);
         await sleep(50);
+        const full = await poolFull(dir);
         reader.close();
         // The other slices' slicers open their pipes and finish.
         for (const other of others) {
@@ -74,6 +86,7 @@ describe.skipIf(process.platform === "win32")("progress reader", () => {
           other.reader.close();
         }
         await sleep(300);
+        expect(full, `pool full in round ${round + 1}`).toBe(true);
         expect(readerWaiting(fifo), `reader left waiting in round ${round + 1}`).toBe(false);
       }
     } finally {
@@ -90,7 +103,7 @@ describe.skipIf(process.platform === "win32")("progress reader", () => {
       await sleep(50);
       reader.close();
       // A second close() of a reader already closed must not throw, and must
-      // not take a write end of its own.
+      // leave nothing behind.
       expect(() => reader.close()).not.toThrow();
       await sleep(100);
       expect(readerWaiting(fifo)).toBe(false);
@@ -135,10 +148,10 @@ describe.skipIf(process.platform === "win32")("progress reader", () => {
         execFileSync("mkfifo", [other]);
         others.push({ fifo: other, reader: startProgressReader(other, name) });
       };
-      for (let j = 0; j < 3; j++) await busy(`busy${j}`); // three workers
+      for (let j = 0; j < POOL - 1; j++) await busy(`busy${j}`); // all workers but one
       const fifo = path.join(dir, "progress.fifo");
       execFileSync("mkfifo", [fifo]);
-      const reader = startProgressReader(fifo, "queued-read"); // the fourth
+      const reader = startProgressReader(fifo, "queued-read"); // the last one
       await sleep(100);
       await busy("queued"); // waits for a worker
       await sleep(50);
@@ -146,12 +159,14 @@ describe.skipIf(process.platform === "win32")("progress reader", () => {
       // takes the queued open) and exits without writing.
       closeSync(openSync(fifo, fsConstants.O_WRONLY | fsConstants.O_NONBLOCK));
       await sleep(50); // the stream has opened; its read() is queued
+      const full = await poolFull(dir);
       reader.close();
       for (const other of others) {
         readerWaiting(other.fifo);
         other.reader.close();
       }
       await sleep(300);
+      expect(full, "pool full when close() ran").toBe(true);
       expect(readerWaiting(fifo)).toBe(false);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });

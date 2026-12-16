@@ -538,8 +538,9 @@ export function startProgressReader(
       // closed, so the reader sees EOF. Not when the stream had opened before
       // close(): the slicer's own write end has closed, and a hold would keep
       // a pending read() from ever seeing EOF. Not when the stream is already
-      // destroyed either – its open() failed (those events will not come
-      // again) or close() ran before – or the hold would never be released.
+      // destroyed either: its open() failed, and those events will not come
+      // again, so a hold would never be released; or an earlier close() holds
+      // one already, and a second would add nothing.
       // ENOENT: the FIFO is gone.
       if (!opened && !stream.destroyed) {
         let hold: number | undefined;
