@@ -27,4 +27,8 @@
 //      keep the prime tower; a bundle id the import did not give, and a stored
 //      profile name in a slice that is not letters and digits, are refused 400;
 //      `/slice-async` slices with every uploaded filament profile, as `/slice`.
-export const SIDECAR_VERSION = 3;
+//   4  A -1 in an uploaded preset is kept: in many options it is a value of
+//      its own (Bambu Studio's automatic support walls and raft expansion,
+//      "the same as the top" for the bottom interface layers), and it was
+//      replaced by the parent preset's value. Only empty values are dropped.
+export const SIDECAR_VERSION = 4;

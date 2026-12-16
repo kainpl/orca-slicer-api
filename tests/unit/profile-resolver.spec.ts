@@ -204,21 +204,23 @@ describe("resolveProfile", () => {
     expect(result.name).toBe("MyCustomConfig");
   });
 
-  it("strips '-1' and empty-string sentinel values from user deltas", async () => {
-    // Real OrcaSlicer GUI exports include `-1` for fields the user
-    // marked "auto" and `""` for fields they haven't customized. The
-    // CLI's range validation rejects these literally
-    // (e.g. `prime_tower_brim_width: -1 not in range [0, ∞]`). Dropping
-    // them lets the merged profile pick up the bundled ancestor's
-    // concrete value (or the CLI's compiled-in default).
+  it("strips empty values from user deltas and keeps every -1", async () => {
+    // GUI exports write `""` for fields the user hasn't customized, which the
+    // CLI rejects where it expects a value: the ancestor's value fills in.
+    // A -1 is a value of its own (Bambu Studio's automatic support walls,
+    // "the same as the top" for the bottom interface layers, an automatic
+    // prime tower brim in both slicers): stripping it printed the parent's
+    // value instead of the one asked for.
     const input: ProfileJson = {
       type: "process",
       name: "user-delta",
       from: "User",
       prime_tower_brim_width: "-1",
+      tree_support_wall_count: "-1",
+      support_interface_bottom_layers: "-1",
       print_settings_id: "",
+      empty_list: ["", ""],
       ironing_fan_speed: ["-1", "-1", "-1"],
-      // Mixed array (some "-1", some real) — keep as-is, that's user intent
       mixed_array: ["-1", "240", "260"],
       // Real user override survives
       top_shell_layers: "3",
@@ -226,9 +228,12 @@ describe("resolveProfile", () => {
     const result = await resolveProfile(input, "process", {
       bundledProfilesPath,
     });
-    expect(result.prime_tower_brim_width).toBeUndefined();
+    expect(result.prime_tower_brim_width).toBe("-1");
+    expect(result.tree_support_wall_count).toBe("-1");
+    expect(result.support_interface_bottom_layers).toBe("-1");
     expect(result.print_settings_id).toBeUndefined();
-    expect(result.ironing_fan_speed).toBeUndefined();
+    expect(result.empty_list).toBeUndefined();
+    expect(result.ironing_fan_speed).toEqual(["-1", "-1", "-1"]);
     expect(result.mixed_array).toEqual(["-1", "240", "260"]);
     expect(result.top_shell_layers).toBe("3");
   });

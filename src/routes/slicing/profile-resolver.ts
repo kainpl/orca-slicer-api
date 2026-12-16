@@ -111,7 +111,7 @@ export async function resolveProfile(
       ? profile.name
       : null;
   let current: ProfileJson = { ...profile };
-  stripUserSentinels(current);
+  stripEmptyValues(current);
   let depth = 0;
   // The nearest ancestor a user could have picked in the GUI: the stock
   // preset this profile is a copy of, if it is one. See the end of the walk.
@@ -305,29 +305,30 @@ function applyCompanionTemplates(
 }
 
 /**
- * Strip "auto" sentinel values from a user-exported delta in place.
+ * Strip empty values from a user-exported delta in place.
  *
- * OrcaSlicer's GUI lets users leave many numeric fields set to `-1`
- * (or array equivalents) meaning "use the slicer's default". The CLI's
- * range validation rejects these literally — e.g.
- * `prime_tower_brim_width: "-1" not in range [0, ∞]`. By dropping the
- * field from the user's delta, the merged profile picks up whatever
+ * The GUI emits `""` (or a list of them) for fields the user hasn't
+ * customized; the CLI rejects them where a concrete value is expected. By
+ * dropping the field from the delta, the merged profile picks up whatever
  * value its bundled ancestor sets, or the CLI's compiled-in default.
  *
- * Empty strings get the same treatment because the GUI emits them for
- * fields the user hasn't customized; the CLI rejects them where a
- * concrete value is expected.
+ * ⚠️ A `-1` stays. It was stripped too, for OrcaSlicer 2.3's
+ * `prime_tower_brim_width`, whose range then started at 0 while the GUI took
+ * -1 for "auto"; both slicers' ranges take -1 there now, and -1 is a value of
+ * its own in many options – Bambu Studio's automatic support walls and raft
+ * expansion, "the same as the top" for the bottom interface layers, a
+ * negative XY compensation. Stripping it printed the parent's value instead
+ * of the one asked for, the slice dialog's own choices included. A preset of
+ * the release this sidecar runs holds only values that release's fields took;
+ * one outside the CLI's range fails the slice with the CLI's message naming
+ * it, never a silently different print.
  */
-function stripUserSentinels(profile: ProfileJson): void {
+function stripEmptyValues(profile: ProfileJson): void {
   for (const k of Object.keys(profile)) {
     const v = profile[k];
-    if (v === "-1" || v === "") {
+    if (v === "") {
       delete profile[k];
-    } else if (
-      Array.isArray(v) &&
-      v.length > 0 &&
-      v.every((x) => x === "-1" || x === "")
-    ) {
+    } else if (Array.isArray(v) && v.length > 0 && v.every((x) => x === "")) {
       delete profile[k];
     }
   }
