@@ -477,7 +477,8 @@ export async function getMetaDataFromFile(
  * whole pool, and every fs call in the sidecar, /health included, waited
  * (bambuddy#3805). Before any writer has opened the FIFO, Linux reports
  * neither data nor end of file on it, so the reader waits; it ends when
- * the slicer's write end closes.
+ * the slicer's write end closes. A slicer that opened the pipe again after
+ * that would find no reader (ENXIO); neither slicer does.
  *
  * close() first takes what the slicer wrote and the event loop has not read
  * yet: the slicer's exit can be seen before its last lines, and the last is
@@ -497,7 +498,9 @@ export function startProgressReader(
     closeSync(fd);
     throw err;
   }
-  stream.setEncoding("utf-8");
+  // One decoder for the event loop's reads and close()'s, so a character
+  // split between them is joined.
+  const decoder = new StringDecoder("utf-8");
   const take = (text: string) => {
     buffer += text;
     let nl: number;
@@ -516,9 +519,9 @@ export function startProgressReader(
       }
     }
   };
-  stream.on("data", (chunk: string | Buffer) => {
+  stream.on("data", (chunk: Buffer) => {
     if (closed) return;
-    take(typeof chunk === "string" ? chunk : chunk.toString("utf-8"));
+    take(decoder.write(chunk));
   });
   stream.on("error", (err) => {
     // Progress is best-effort: a read error must not fail the slice.
@@ -532,7 +535,6 @@ export function startProgressReader(
       // may since name another file. Non-blocking: EAGAIN or 0 ends it.
       if (!stream.destroyed) {
         const chunk = Buffer.alloc(64 * 1024);
-        const decoder = new StringDecoder("utf-8");
         try {
           let n: number;
           while ((n = readSync(fd, chunk, 0, chunk.length, null)) > 0) {

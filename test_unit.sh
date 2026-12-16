@@ -1,8 +1,9 @@
 #!/bin/bash
 #
-# Unit tests. These never spawn a slicer -- the upload-limit specs stop at
-# multer, and the rest are pure functions -- so they run on the host with no
-# Docker and no AppImage.
+# Unit tests. They never run a real slicer -- the upload-limit specs stop at
+# multer, the slice-path specs spawn a stand-in script, and the rest are pure
+# functions -- so they run on the host with no Docker and no AppImage. The
+# FIFO specs run on Linux only.
 #
 # Usage:
 #   ./test_unit.sh              # run once

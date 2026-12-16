@@ -20,10 +20,12 @@ vi.mock("fs", async (importOriginal) => {
 // The setup file has loaded the service with the real fs already.
 vi.resetModules();
 const { sliceModel } = await import("../../src/routes/slicing/slicing.service");
+const { fifoOpenBlocks } = await import("./fifo-open-guard");
 
-// The stand-in slicer is a Node script run as a program; the sidecar runs on
-// Linux, where this runs.
-describe.skipIf(process.platform === "win32")("a progress FIFO that cannot be read", () => {
+// Linux only, the sidecar's platform (FIFOs; the stand-in slicer is a Node
+// script run as a program). A blocking FIFO open would hang this file; the
+// reader's spec names that failure.
+describe.runIf(process.platform === "linux" && !fifoOpenBlocks())("a progress FIFO that cannot be read", () => {
   let dir: string;
   let savedPath: string | undefined;
   let savedFlavor: string | undefined;

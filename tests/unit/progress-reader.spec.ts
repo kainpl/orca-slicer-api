@@ -14,6 +14,7 @@ import * as os from "os";
 import * as path from "path";
 import { sliceModel, startProgressReader } from "../../src/routes/slicing/slicing.service";
 import { progressStore } from "../../src/routes/slicing/progress-store";
+import { fifoOpenBlocks } from "./fifo-open-guard";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -59,10 +60,21 @@ function progressLine(totalPercent: number): string {
 // four of them and every fs call in the sidecar, /health included, waited.
 // The reader now waits in the event loop.
 //
-// Linux only: Windows has no FIFOs (Git Bash's mkfifo makes a plain file, on
-// which these tests would pass without testing anything). The sidecar runs on
-// Linux, where this runs.
-describe.skipIf(process.platform === "win32")("progress reader", () => {
+// Linux only, the sidecar's platform: they rely on its FIFO poll semantics
+// and read /proc. (Windows has no FIFOs at all; Git Bash's mkfifo makes a
+// plain file, on which they would pass without testing anything.)
+const LINUX = process.platform === "linux";
+const OPEN_BLOCKS = LINUX && fifoOpenBlocks();
+
+describe.runIf(LINUX)("progress reader's open", () => {
+  it("does not block on a FIFO no slicer has opened", () => {
+    // The tests below call the reader in this process; a blocking open would
+    // hang them, so they run only when it does not.
+    expect(OPEN_BLOCKS, "startProgressReader blocked opening the FIFO").toBe(false);
+  });
+});
+
+describe.runIf(LINUX && !OPEN_BLOCKS)("progress reader", () => {
   let dir: string;
   beforeEach(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), "progress-reader-"));
@@ -141,6 +153,21 @@ describe.skipIf(process.platform === "win32")("progress reader", () => {
     // No await: the event loop has had no turn to read the pipe.
     reader.close();
     expect(progressStore.get("drain")?.totalPercent).toBe(100);
+  });
+
+  it("keeps a character the event loop's read and close()'s read split between them", async () => {
+    const fifo = fifoAt("progress.fifo");
+    const reader = startProgressReader(fifo, "split");
+    progressStore.start("split");
+    const writeEnd = slicerOpens(fifo) as number;
+    const line = Buffer.from(JSON.stringify({ message: "Génération", total_percent: 12 }) + "\n");
+    const cut = line.indexOf(Buffer.from("é")) + 1; // after the first of its two bytes
+    writeSync(writeEnd, line.subarray(0, cut));
+    await sleep(100); // the event loop reads this part
+    writeSync(writeEnd, line.subarray(cut));
+    closeSync(writeEnd);
+    reader.close(); // and close() the rest
+    expect(progressStore.get("split")?.stage).toBe("Génération");
   });
 
   it("reads on close() only a descriptor that is still its own", async () => {
