@@ -537,8 +537,11 @@ export function startProgressReader(
       // hold goes once the stream has opened, failed (the FIFO is gone) or
       // closed, so the reader sees EOF. Not when the stream had opened before
       // close(): the slicer's own write end has closed, and a hold would keep
-      // a pending read() from ever seeing EOF. ENOENT: the FIFO is gone.
-      if (!opened) {
+      // a pending read() from ever seeing EOF. Not when the stream is already
+      // destroyed either – its open() failed (those events will not come
+      // again) or close() ran before – or the hold would never be released.
+      // ENOENT: the FIFO is gone.
+      if (!opened && !stream.destroyed) {
         let hold: number | undefined;
         try {
           hold = openSync(fifoPath, fsConstants.O_RDWR | fsConstants.O_NONBLOCK);
