@@ -22,14 +22,17 @@ describe("Slice progress", () => {
 });
 
 describe("Asynchronous slicing", () => {
-  it("slices with uploaded profiles, more than one filament among them", async () => {
+  // One filament profile, as the project has one filament: Bambu Studio's CLI
+  // (02.09.01.70 and 02.09.02.65 alike) ends in SIGSEGV when given more
+  // filaments than the project uses. That the route hands every uploaded
+  // profile to the slicer is a unit test (async-slice-filaments.spec.ts).
+  it("slices with uploaded profiles", async () => {
     const accepted = await request
       .post("/slice-async")
       .attach("file", input("Cube.3mf"), "Cube.3mf")
       .attach("printerProfile", input("printer.json"), "printer.json")
       .attach("presetProfile", input("process.json"), "process.json")
       .attach("filamentProfile", input("filament.json"), "filament.json")
-      .attach("filamentProfile", input("filament.json"), "filament2.json")
       .expect(202);
 
     let status = accepted.body.status as string;
