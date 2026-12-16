@@ -889,6 +889,8 @@ interface RenamedPrinter {
   stockParent: string;
 }
 
+const STORED_PROFILE_NAME_RE = /^[a-zA-Z0-9]+$/;
+
 async function materializeProfile(
   args: MaterializeProfileArgs,
 ): Promise<string | undefined> {
@@ -910,6 +912,12 @@ async function materializeProfile(
     }
     isUserUpload = false;
   } else if (args.diskName) {
+    // Stored profiles are saved under names of letters and digits only
+    // (POST /profiles/:category); any other name from a slice request is
+    // refused before it becomes a path, as a bundle id is.
+    if (!STORED_PROFILE_NAME_RE.test(args.diskName)) {
+      throw new AppError(400, `Invalid stored ${args.category} profile name`);
+    }
     const diskPath = path.join(
       args.diskBase,
       args.diskCategoryDir,
