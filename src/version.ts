@@ -38,4 +38,9 @@
 //      `include` templates resolved as the slicer's loader does; GET /health
 //      runs the slicer's `--help` as an asynchronous child remembered for
 //      30 s, and answers 503 with this number when its own check throws.
-export const SIDECAR_VERSION = 5;
+//   6  `filamentRemap` renumbers a project's filament slots with Bambu
+//      Studio's own remap (`--old-to-new-filament-map`: new physical slots
+//      before the mixed ones, which keep their recipes) and `noSlice` exports
+//      the 3MF without slicing it (exportType 3mf only); a malformed value of
+//      either is refused 400.
+export const SIDECAR_VERSION = 6;
