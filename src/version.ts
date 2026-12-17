@@ -42,5 +42,7 @@
 //      Studio's own remap (`--old-to-new-filament-map`: new physical slots
 //      before the mixed ones, which keep their recipes) and `noSlice` exports
 //      the 3MF without slicing it (exportType 3mf only); a malformed value of
-//      either is refused 400.
+//      either is refused 400. Both slice routes take a filament profile per
+//      physical slot, up to 32 (a Bambu Studio project's limit); a 33rd is
+//      refused 400.
 export const SIDECAR_VERSION = 6;

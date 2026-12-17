@@ -55,8 +55,8 @@
                       "type": "string",
                       "format": "binary"
                     },
-                    "maxItems": 16,
-                    "description": "Filament profile JSON files, one part per filament slot in plate order (up to 16), prioritized over filament field, will not be saved to disk (optional, default: profiles from 3mf or uploaded profile set in filament field)"
+                    "maxItems": 32,
+                    "description": "Filament profile JSON files, one part per filament slot in plate order (up to 32, the physical filaments a Bambu Studio project holds), prioritized over filament field, will not be saved to disk (optional, default: profiles from 3mf or uploaded profile set in filament field)"
                   },
                   "printer": {
                     "type": "string",
@@ -204,8 +204,8 @@
                       "type": "string",
                       "format": "binary"
                     },
-                    "maxItems": 16,
-                    "description": "Filament profile JSON files, one part per filament slot in plate order (up to 16), prioritized over filament field, will not be saved to disk (optional, default: profiles from 3mf or uploaded profile set in filament field)"
+                    "maxItems": 32,
+                    "description": "Filament profile JSON files, one part per filament slot in plate order (up to 32, the physical filaments a Bambu Studio project holds), prioritized over filament field, will not be saved to disk (optional, default: profiles from 3mf or uploaded profile set in filament field)"
                   },
                   "printer": {
                     "type": "string",
