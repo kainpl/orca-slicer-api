@@ -68,6 +68,40 @@ describe("parseNozzleVolumeType", () => {
   });
 });
 
+describe("parseNozzleVolumeType by the slicer", () => {
+  // Every flow class the slicer's own enum parses, minus Hybrid (a profile's
+  // mixed slots, never one extruder's flow). The flavor is SLICER_FLAVOR's.
+  it("Bambu Studio takes every BS flow name", () => {
+    expect(
+      parseNozzleVolumeType({ nozzleVolumeType: "tpu high flow,E3D High Flow" }, "bambu"),
+    ).toEqual(["TPU High Flow", "E3D High Flow"]);
+    expect(parseNozzleVolumeType({ nozzleVolumeType: "TPU285" }, undefined)).toEqual(["TPU285"]);
+  });
+
+  it("OrcaSlicer takes its four and refuses TPU285", () => {
+    expect(
+      parseNozzleVolumeType({ nozzleVolumeType: "TPU High Flow;e3d high flow" }, "orca"),
+    ).toEqual(["TPU High Flow", "E3D High Flow"]);
+    expect(() => parseNozzleVolumeType({ nozzleVolumeType: "TPU285" }, "orca")).toThrow(
+      /Invalid nozzleVolumeType/,
+    );
+  });
+
+  it("names this slicer's flows in the refusal", () => {
+    try {
+      parseNozzleVolumeType({ nozzleVolumeType: "Hybrid" }, "orca");
+      expect.unreachable();
+    } catch (e) {
+      expect((e as AppError).causeMessage).toContain("E3D High Flow");
+      expect((e as AppError).causeMessage).not.toContain("TPU285");
+    }
+  });
+
+  it("no field leaves the CLI as before", () => {
+    expect(parseNozzleVolumeType({}, "orca")).toBeUndefined();
+  });
+});
+
 describe("buildSliceArgs with a nozzle flow", () => {
   it("builds exactly the previous arguments without one", () => {
     expect(buildSliceArgs({ ...base, settings })).toEqual(legacyArgs);

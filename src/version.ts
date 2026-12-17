@@ -27,8 +27,15 @@
 //      keep the prime tower; a bundle id the import did not give, and a stored
 //      profile name in a slice that is not letters and digits, are refused 400;
 //      `/slice-async` slices with every uploaded filament profile, as `/slice`.
+//      The last two (d3c1ac6, cb05f3f) came after the bump to 3: an image
+//      built at 89d8f3e reports 3 without them.
 //   4  A -1 in an uploaded preset is kept: in many options it is a value of
 //      its own (Bambu Studio's automatic support walls and raft expansion,
 //      "the same as the top" for the bottom interface layers), and it was
 //      replaced by the parent preset's value. Only empty values are dropped.
-export const SIDECAR_VERSION = 4;
+//   5  Every flow class Bambu Studio names (TPU High Flow, TPU285, E3D High
+//      Flow) in `nozzleVolumeType`, OrcaSlicer its four; a filament's
+//      `include` templates resolved as the slicer's loader does; GET /health
+//      runs the slicer's `--help` as an asynchronous child remembered for
+//      30 s, and answers 503 with this number when its own check throws.
+export const SIDECAR_VERSION = 5;

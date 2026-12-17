@@ -165,6 +165,11 @@ export async function stampLegacyBambuProject(
  * exactly as before.
  */
 export function bambuCliQuirksApply(flavor: string | undefined): boolean {
+  return isBambuStudio(flavor);
+}
+
+/** Whether SLICER_FLAVOR names BambuStudio; unset counts as BambuStudio. */
+export function isBambuStudio(flavor: string | undefined): boolean {
   return (flavor ?? "bambu").trim().toLowerCase() === "bambu";
 }
 

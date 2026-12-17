@@ -23,7 +23,7 @@ import {
   type ProfileCategory,
   type ProfileJson,
 } from "./profile-resolver";
-import { applyBambuCliQuirks } from "./cli-quirks";
+import { applyBambuCliQuirks, isBambuStudio } from "./cli-quirks";
 import { progressStore, parseProgressLine } from "./progress-store";
 import { resolveBundlePresetPath } from "../profiles/bundle.service";
 
@@ -701,11 +701,17 @@ export function parseFilamentMap(
   return entries;
 }
 
-// The flows the CLI's `nozzle_volume_type` takes in both BambuStudio and
-// OrcaSlicer, spelt as the enum names it parses.
-const NOZZLE_VOLUME_TYPES = new Map(
-  ["Standard", "High Flow"].map((name) => [name.toLowerCase(), name]),
-);
+// The flows each CLI's `nozzle_volume_type` takes for one extruder, spelt as
+// the enum names it parses (`s_keys_map_NozzleVolumeType` in its
+// PrintConfig.cpp). Hybrid is left out: it names a profile's mixed slots,
+// never one extruder's nozzle. OrcaSlicer has no TPU285.
+const BAMBU_STUDIO_FLOWS = ["Standard", "High Flow", "TPU High Flow", "TPU285", "E3D High Flow"];
+const ORCASLICER_FLOWS = ["Standard", "High Flow", "TPU High Flow", "E3D High Flow"];
+
+function nozzleVolumeTypes(flavor: string | undefined): Map<string, string> {
+  const names = isBambuStudio(flavor) ? BAMBU_STUDIO_FLOWS : ORCASLICER_FLOWS;
+  return new Map(names.map((name) => [name.toLowerCase(), name]));
+}
 
 /**
  * Parse `settings.nozzleVolumeType` into one flow per extruder.
@@ -716,6 +722,7 @@ const NOZZLE_VOLUME_TYPES = new Map(
  */
 export function parseNozzleVolumeType(
   settings: SlicingSettings,
+  flavor: string | undefined = process.env.SLICER_FLAVOR,
 ): string[] | undefined {
   const raw = settings.nozzleVolumeType;
   if (raw === undefined || raw === null) return undefined;
@@ -724,13 +731,15 @@ export function parseNozzleVolumeType(
     .map((e) => e.trim())
     .filter((e) => e.length > 0);
   if (entries.length === 0) return undefined;
+  const known = nozzleVolumeTypes(flavor);
   return entries.map((e) => {
-    const name = NOZZLE_VOLUME_TYPES.get(e.toLowerCase());
+    const name = known.get(e.toLowerCase());
     if (!name) {
+      const listed = [...known.values()].map((n) => `"${n}"`).join(", ");
       throw new AppError(
         400,
         `Invalid nozzleVolumeType "${String(raw)}"`,
-        'nozzleVolumeType must list "Standard" or "High Flow" per extruder, e.g. "High Flow,Standard"',
+        `nozzleVolumeType must list one of ${listed} per extruder, e.g. "High Flow,Standard"`,
       );
     }
     return name;
