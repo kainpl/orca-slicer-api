@@ -48,9 +48,9 @@ router.post(
     { name: "file", maxCount: 1 },
     { name: "printerProfile", maxCount: 1 },
     { name: "presetProfile", maxCount: 1 },
-    // Bambu Lab supports up to 16 AMS slots (4 AMS units of 4 trays each).
-    // Accepting that many filament profiles covers every realistic input.
-    { name: "filamentProfile", maxCount: 16 },
+    // One filament profile per physical slot of the project: a Bambu Studio
+    // project holds up to 32 (`Model.hpp` MAXIMUM_PHYSICAL_FILAMENT_COUNT).
+    { name: "filamentProfile", maxCount: 32 },
   ]),
   async (req, res) => {
     if (!req.files || Array.isArray(req.files)) {

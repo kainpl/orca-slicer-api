@@ -54,8 +54,8 @@ router.post(
     { name: "file", maxCount: 1 },
     { name: "printerProfile", maxCount: 1 },
     { name: "presetProfile", maxCount: 1 },
-    // As the synchronous route: one filament profile per AMS slot.
-    { name: "filamentProfile", maxCount: 16 },
+    // As the synchronous route: one filament profile per physical slot, up to 32.
+    { name: "filamentProfile", maxCount: 32 },
   ]),
   async (req, res) => {
     if (!req.files || Array.isArray(req.files)) {
