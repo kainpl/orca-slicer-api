@@ -6,6 +6,7 @@ import {
   type CategoryIndex,
   type IndexedProfile,
 } from "./profile-index";
+import { includeDefaultsFor } from "./include-defaults";
 
 export type ProfileCategory = "machine" | "process" | "filament";
 
@@ -21,6 +22,9 @@ export interface ResolveOptions {
   // in when the vendor's does not have it. See getFilamentLibraryPath.
   libraryProfilesPath?: string;
   maxDepth?: number;
+  // The slicer whose loader `include` is resolved as (SLICER_FLAVOR's values;
+  // unset = SLICER_FLAVOR itself). See applyIncludes.
+  flavor?: string;
 }
 
 const DEFAULT_MAX_DEPTH = 16;
@@ -135,6 +139,12 @@ export async function resolveProfile(
   }
   const indexes = await Promise.all(roots.map(loadCategoryIndex));
   let rootAt = 0;
+  const flavor = options.flavor ?? process.env.SLICER_FLAVOR;
+
+  // The profile's own templates: above its parents, below its own keys.
+  if (category === "filament") {
+    applyIncludes(profile, current, indexes, rootAt, flavor);
+  }
 
   while (
     typeof current.inherits === "string" &&
@@ -192,6 +202,11 @@ export async function resolveProfile(
     applyCompanionTemplates(parent, parentName, category, indexes[rootAt]);
 
     current = mergeProfiles(parent, current);
+    // The parent's templates: below its own keys and every descendant's
+    // (keys and templates alike), above its own parents.
+    if (category === "filament") {
+      applyIncludes(found.json, current, indexes, rootAt, flavor);
+    }
     depth += 1;
   }
 
@@ -302,6 +317,97 @@ function applyCompanionTemplates(
       profile[key] = value;
     }
   }
+}
+
+/**
+ * Lay the templates `level` names in `include` into `into`, in place, as the
+ * slicer's loader does.
+ *
+ * A filament preset may name templates in `include` (1809 of the 2378
+ * filament files of Bambu Studio 02.09.02.62's BBL bundle do). The loader
+ * builds each preset as: its parent, resolved -> each included template's
+ * keys that differ from the slicer's default, in the listed order, a later
+ * one over an earlier -> the preset's own keys (Bambu Studio
+ * PresetBundle.cpp 6918-6985; OrcaSlicer 7849-7860). The stock multi-variant
+ * filaments take their variant names and per-variant values from them: a
+ * resolver that only walked `inherits` sliced an H3C PLA on High Flow at
+ * 25 mm3/s and 220 C instead of 40 and 230.
+ *
+ * The walk here goes from the preset up, so a level's templates only FILL
+ * what `into` (the level and everything below it) leaves unset, and the list
+ * is walked from its end so a later template wins; the level's parent is
+ * merged under it afterwards. A template is completed through its own
+ * `inherits` first. Its identity keys and `include` are not settings. A
+ * one-entry value equal to the slicer's default (include-defaults.ts) is not
+ * applied, nor one the slicer has no option for; numbers compare as numbers.
+ * A template that is not in the tree is reported and skipped, as the loader
+ * does.
+ */
+function applyIncludes(
+  level: ProfileJson,
+  into: ProfileJson,
+  indexes: CategoryIndex[],
+  rootAt: number,
+  flavor: string | undefined,
+): void {
+  const raw = level.include;
+  const names = (Array.isArray(raw) ? raw : [raw]).filter(
+    (n): n is string => typeof n === "string" && n.length > 0,
+  );
+  if (names.length === 0) return;
+  const defaults = includeDefaultsFor(flavor);
+  for (const name of [...names].reverse()) {
+    const template = completeTemplate(name, indexes, rootAt);
+    if (!template) {
+      console.warn(`Filament template "${name}" named in include of "${String(level.name)}" is not in the tree; skipped`);
+      continue;
+    }
+    for (const [key, value] of Object.entries(template)) {
+      if (TEMPLATE_IDENTITY_KEYS.has(key) || key === "include" || key in into) continue;
+      if (equalsSlicerDefault(key, value, defaults)) continue;
+      into[key] = value;
+    }
+  }
+}
+
+/** A template's keys over its own `inherits` chain, or undefined when it is not in the tree. */
+function completeTemplate(
+  name: string,
+  indexes: CategoryIndex[],
+  rootAt: number,
+): ProfileJson | undefined {
+  let merged: ProfileJson | undefined;
+  let next: string | undefined = name;
+  for (let depth = 0; next && depth < DEFAULT_MAX_DEPTH; depth += 1) {
+    let found: IndexedProfile | undefined;
+    for (let at = rootAt; at < indexes.length && !found; at += 1) {
+      found = lookupProfile(indexes[at], next);
+    }
+    if (!found) return merged === undefined ? undefined : merged;
+    merged = merged === undefined ? { ...found.json } : { ...found.json, ...merged };
+    next = typeof found.json.inherits === "string" && found.json.inherits.length > 0 ? found.json.inherits : undefined;
+  }
+  return merged;
+}
+
+/** Whether a template's value is one the loader's `diff` leaves out. */
+function equalsSlicerDefault(
+  key: string,
+  value: unknown,
+  defaults: Record<string, readonly string[] | null>,
+): boolean {
+  const entries = Array.isArray(value) ? value : [value];
+  if (entries.length !== 1) return false;
+  if (!(key in defaults)) return false;
+  const known = defaults[key];
+  if (known === null) return true;
+  if (known.length !== 1) return false;
+  const a = String(entries[0]).trim();
+  const b = String(known[0]).trim();
+  const na = Number(a);
+  const nb = Number(b);
+  if (a !== "" && b !== "" && Number.isFinite(na) && Number.isFinite(nb)) return na === nb;
+  return a === b;
 }
 
 /**
