@@ -45,4 +45,10 @@
 //      either is refused 400. Both slice routes take a filament profile per
 //      physical slot, up to 32 (a Bambu Studio project's limit); a 33rd is
 //      refused 400.
-export const SIDECAR_VERSION = 6;
+//   7  A slice the slicer CLI refused with a number of its own table answers
+//      `error: "cli_refused"` with `return_code`, `plate_index`, `slicer`,
+//      `error_string` and `diagnostic` (the slicer's own words about the
+//      reason: stderr, the plate's warning, the CLI journal's last error
+//      record) beside the unchanged `message` and `details`; OrcaSlicer is
+//      given --logfile in the slice's workdir.
+export const SIDECAR_VERSION = 7;

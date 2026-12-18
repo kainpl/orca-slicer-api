@@ -24,6 +24,7 @@ import {
   type ProfileJson,
 } from "./profile-resolver";
 import { applyBambuCliQuirks, isBambuStudio } from "./cli-quirks";
+import { cliLogPath, cliRefusal, cliSlicer } from "./cli-refusal";
 import { progressStore, parseProgressLine } from "./progress-store";
 import { resolveBundlePresetPath } from "../profiles/bundle.service";
 
@@ -138,6 +139,8 @@ export async function sliceModel(
     processLoaded: Boolean(printerPath && presetPath),
   });
 
+  // OrcaSlicer's journal, read back when the CLI refuses (cli-refusal.ts).
+  const logFile = cliLogPath(workdir, process.env.SLICER_FLAVOR);
   const args = buildSliceArgs({
     settings,
     filamentMap,
@@ -150,6 +153,7 @@ export async function sliceModel(
     filamentPaths,
     outputDir,
     inPath,
+    logFile,
   });
 
   // Capture stdout + stderr so failure diagnostics survive the spawn-error
@@ -241,12 +245,25 @@ export async function sliceModel(
     }
 
     if (json?.error_string) {
-      await fs.rm(workdir, { recursive: true, force: true });
-      throw new AppError(
-        500,
-        `Slicing failed with error from slicer: ${json.error_string}`,
-        formatCliFailure(err, cliStdout, cliStderr),
+      const message = `Slicing failed with error from slicer: ${json.error_string}`;
+      const details = formatCliFailure(err, cliStdout, cliStderr);
+      // Read before the workdir goes; none is no failure (OrcaSlicer opens
+      // the file with its first record).
+      const cliLog = logFile ? await fs.readFile(logFile, "utf-8").catch(() => null) : null;
+      const coded = cliRefusal(
+        {
+          slicer: cliSlicer(process.env.SLICER_FLAVOR),
+          stdout: cliStdout,
+          stderr: cliStderr,
+          cliLog,
+          resultJson: json,
+          workdir,
+        },
+        message,
+        details,
       );
+      await fs.rm(workdir, { recursive: true, force: true });
+      throw coded ?? new AppError(500, message, details);
     }
 
     await fs.rm(workdir, { recursive: true, force: true });
@@ -604,6 +621,8 @@ export function buildSliceArgs(opts: {
   filamentPaths: string[];
   outputDir: string;
   inPath: string;
+  // OrcaSlicer's journal file (cliLogPath); none for BambuStudio.
+  logFile?: string;
 }): string[] {
   const {
     settings,
@@ -616,6 +635,7 @@ export function buildSliceArgs(opts: {
     filamentPaths,
     outputDir,
     inPath,
+    logFile,
   } = opts;
   const args: string[] = [];
 
@@ -711,6 +731,10 @@ export function buildSliceArgs(opts: {
 
   args.push("--allow-newer-file");
   args.push("--outputdir", outputDir);
+
+  if (logFile) {
+    args.push("--logfile", logFile);
+  }
 
   args.push(inPath);
 

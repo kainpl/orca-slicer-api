@@ -15,6 +15,10 @@
 // BamDude says the refusal in a sentence of its own, chosen by the number,
 // and puts these words after it. The first non-empty of the three is taken.
 
+import * as path from "path";
+import { AppError } from "../../middleware/error";
+import { isBambuStudio } from "./cli-quirks";
+
 export type CliSlicer = "bambu" | "orca";
 
 export interface CliRun {
@@ -30,6 +34,10 @@ export interface CliRun {
 }
 
 export const DIAGNOSTIC_LIMIT = 500;
+
+// The code of a refusal the slicer CLI made, answered beside `message` and
+// `details` (which keep their meaning for callers that know only those).
+export const CLI_REFUSED = "cli_refused";
 
 // Lines either slicer writes to stderr on runs that succeed as well: the
 // display library in a container without a display, and OrcaSlicer's notes
@@ -171,4 +179,39 @@ function keepEnd(text: string): string {
 export function cliDiagnostic(run: CliRun): string | null {
   const said = fromStderr(run) ?? fromPlate(run) ?? fromJournal(run);
   return said ? keepEnd(said) : null;
+}
+
+/** The slicer this image runs: an unset flavor is BambuStudio. */
+export function cliSlicer(flavor: string | undefined): CliSlicer {
+  return isBambuStudio(flavor) ? "bambu" : "orca";
+}
+
+/**
+ * Where OrcaSlicer writes its journal for one slice, or undefined for
+ * BambuStudio. OrcaSlicer writes none to the console whatever --debug says
+ * (an empty `logfile` option still registers a file sink, at `/00000.log`
+ * shared by every slice); BambuStudio writes its to stdout, and a file sink
+ * would switch that off.
+ */
+export function cliLogPath(workdir: string, flavor: string | undefined): string | undefined {
+  return cliSlicer(flavor) === "orca" ? path.join(workdir, "cli.log") : undefined;
+}
+
+/**
+ * The refusal of a CLI that exited with a number of its own table, or null
+ * when result.json names none (no `return_code`, not an integer, or 0): the
+ * answer is then the plain one it always was. `message` and `details` are the
+ * plain answer's, unchanged, for callers that read only those.
+ */
+export function cliRefusal(run: CliRun, message: string, details: string): AppError | null {
+  const result = run.resultJson as { return_code?: unknown; error_string?: unknown } | null;
+  const code = result?.return_code;
+  if (typeof code !== "number" || !Number.isInteger(code) || code === 0) return null;
+  return new AppError(500, message, details, CLI_REFUSED, {
+    return_code: String(code),
+    plate_index: String(plateIndex(run.resultJson) ?? 0),
+    slicer: run.slicer,
+    error_string: typeof result?.error_string === "string" ? result.error_string : "",
+    diagnostic: cliDiagnostic(run),
+  });
 }

@@ -77,6 +77,26 @@ describe("buildSliceArgs with filament colors", () => {
   });
 });
 
+describe("buildSliceArgs with a journal file", () => {
+  const base = {
+    settings: {},
+    filamentPaths: [],
+    outputDir: "/w/out",
+    inPath: "/w/model.3mf",
+  };
+
+  it("passes --logfile before the model", () => {
+    const args = buildSliceArgs({ ...base, logFile: "/w/cli.log" });
+    const i = args.indexOf("--logfile");
+    expect(args[i + 1]).toBe("/w/cli.log");
+    expect(i).toBeLessThan(args.indexOf("/w/model.3mf"));
+  });
+
+  it("passes none without one", () => {
+    expect(buildSliceArgs(base)).not.toContain("--logfile");
+  });
+});
+
 describe("stampLegacyBambuVersion", () => {
   const model = (app: string) =>
     `<?xml version="1.0"?>\n<model>\n <metadata name="Application">${app}</metadata>\n <metadata name="Title">x</metadata>\n</model>`;

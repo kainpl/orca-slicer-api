@@ -160,10 +160,10 @@
             }
           },
           "500": {
-            "description": "Slicing failed or server error",
+            "description": "Slicing failed or server error. A refusal of the slicer CLI with a number of its own table also carries error \"cli_refused\" and its fields beside message and details (sidecar 7).",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
+                "schema": { "$ref": "#/components/schemas/SliceError" }
               }
             }
           }
@@ -658,6 +658,19 @@
         "type": "object",
         "properties": {
           "message": { "type": "string" }
+        }
+      },
+      "SliceError": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string" },
+          "details": { "type": "string", "description": "The CLI's exit, stderr and stdout (4 KB each)." },
+          "error": { "type": "string", "enum": ["cli_refused"], "description": "Present when the CLI refused with a number of its own table." },
+          "return_code": { "type": "string", "description": "The CLI's number, a decimal string (\"-61\")." },
+          "plate_index": { "type": "string", "description": "The plate the CLI names, a decimal string; \"0\" is the whole project." },
+          "slicer": { "type": "string", "enum": ["bambu", "orca"] },
+          "error_string": { "type": "string", "description": "result.json's text as written." },
+          "diagnostic": { "type": "string", "nullable": true, "description": "The slicer's own words about the reason (stderr, the plate's warning, the CLI journal's last error record), up to 500 characters keeping the end; null when it said none." }
         }
       },
       "SliceMetadata": {
