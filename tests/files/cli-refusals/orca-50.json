@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r1_probe_output.json › orca:huge_cube_stock",
+  "slicer": "orca",
+  "stdout": "run found error, return -50, exit...\n",
+  "stderr": "plate 1: No object is fully inside the print volume. Arrange ran without rotations. If an object only fits the bed when rotated, pass --allow-rotations. Otherwise the plate is empty or an object is larger than the printable area or height.\n",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -50,
+    "plate_index": 1,
+    "error_string": "No object is fully inside the print volume. Arrange ran without rotations. If an object only fits the bed when rotated, pass --allow-rotations. Otherwise the plate is empty or an object is larger than the printable area or height."
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "plate 1: No object is fully inside the print volume. Arrange ran without rotations. If an object only fits the bed when rotated, pass --allow-rotations. Otherwise the plate is empty or an object is larger than the printable area or height."
+}

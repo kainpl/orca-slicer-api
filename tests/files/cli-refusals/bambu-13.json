@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r4_cli_output.json › bambu/export_blocked_-13/console",
+  "slicer": "bambu",
+  "stdout": "[2026-12-18 01:32:26.391379] [0x000078ec865ce5c0] [error]   [BambuStudio.cpp:698 glfw_callback] error_code 65544, description: Wayland: Failed to connect to display\n[2026-12-18 01:32:26.391441] [0x000078ec865ce5c0] [error]   [BambuStudio.cpp:7092 operator()] glfwInit return error, code 65544\n[2026-12-18 01:32:26.401250] [0x000078ec865ce5c0] [error]   [bbs_3mf.cpp:1072 log_errors] Failed to rename file: Is a directory\nrun found error, return -13, exit...\n",
+  "stderr": "error: XDG_RUNTIME_DIR not set in the environment.\nProject export to /tmp/slice-AbCdEf/output/result.3mf failed\n",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -13,
+    "plate_index": 0,
+    "error_string": "Failed exporting 3mf files."
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "Project export to result.3mf failed"
+}

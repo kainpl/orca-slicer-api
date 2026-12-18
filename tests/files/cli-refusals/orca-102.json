@@ -1,0 +1,14 @@
+{
+  "source": "OrcaSlicer.cpp 7234",
+  "slicer": "orca",
+  "stdout": "run found error, return -102, exit...\n",
+  "stderr": "",
+  "cliLog": "plate 1: found gcode in unprintable area of multi extruder printers! gcode_result->gcode_check_result.error_code = 4\n",
+  "resultJson": {
+    "return_code": -102,
+    "plate_index": 1,
+    "error_string": ""
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": null
+}

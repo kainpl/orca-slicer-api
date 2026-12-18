@@ -1,0 +1,14 @@
+{
+  "source": "spec §5: a BS -5 journal record naming the sidecar's temp path",
+  "slicer": "bambu",
+  "stdout": "[2026-12-18 00:17:27.446929] [0x00007aed5a3445c0] [error]   [BambuStudio.cpp:1234 run] Can not load config from file /tmp/slice-AbCdEf/input/filament_1.json\nrun found error, return -5, exit...\n",
+  "stderr": "",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -5,
+    "plate_index": 0,
+    "error_string": "The input preset file is invalid and can not be parsed."
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "Can not load config from file filament_1.json"
+}

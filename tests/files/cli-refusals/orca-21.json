@@ -1,0 +1,14 @@
+{
+  "source": "spec §9 r3 Q4: the Orca arrange record",
+  "slicer": "orca",
+  "stdout": "run found error, return -21, exit...\n",
+  "stderr": "",
+  "cliLog": "run:arrange failed: ap.name cube.stl ap.bed_idx 1, plate index 0\n",
+  "resultJson": {
+    "return_code": -21,
+    "plate_index": 0,
+    "error_string": ""
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": null
+}

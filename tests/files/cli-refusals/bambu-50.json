@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r1_probe_output.json › bambu:huge_cube",
+  "slicer": "bambu",
+  "stdout": "[2026-12-18 00:14:27.360067] [0x00007009e96e45c0] [error]   [BambuStudio.cpp:7390 run] plate 1: Nothing to be sliced, Either the print is empty or no object is fully inside the print volume before apply.\nrun found error, return -50, exit...\n",
+  "stderr": "",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -50,
+    "plate_index": 1,
+    "error_string": "One of the plate is empty or has no object fully inside it. Please check that the 3mf contains no empty plate in Bambu Studio before uploading."
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": null
+}

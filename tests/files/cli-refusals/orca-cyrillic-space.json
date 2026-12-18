@@ -1,0 +1,14 @@
+{
+  "source": "Review Focus 5: a model name with a space and Cyrillic",
+  "slicer": "orca",
+  "stdout": "run found error, return -6, exit...\n",
+  "stderr": "run: can not load /tmp/slice-AbCdEf/input/Мій кубик.3mf\n",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -6,
+    "plate_index": 0,
+    "error_string": ""
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "can not load Мій кубик.3mf"
+}

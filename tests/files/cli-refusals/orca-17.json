@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r4_orca_records_output.tsv › CLI_PROCESS_NOT_COMPATIBLE",
+  "slicer": "orca",
+  "stdout": "run found error, return -17, exit...\n",
+  "stderr": "",
+  "cliLog": "run 3026: process not compatible with printer.\n",
+  "resultJson": {
+    "return_code": -17,
+    "plate_index": 0,
+    "error_string": "The process is not compatible with the printer."
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "process not compatible with printer."
+}

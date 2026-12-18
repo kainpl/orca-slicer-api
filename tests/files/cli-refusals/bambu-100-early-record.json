@@ -1,0 +1,20 @@
+{
+  "source": "review_spec_r3_probe_output.json › live/bambu:h2d_floating + warning_message of review_spec_r4_probe_output.json + an early non-fatal record",
+  "slicer": "bambu",
+  "stdout": "[2026-12-18 00:17:27.446929] [0x00007aed5a3445c0] [error]   [BambuStudio.cpp:4100 run] nozzle_volume_type not found, when different_extruder or multiple extruder, new_printer_name Bambu Lab H2D 0.4 nozzle, extruder_count 2\nrun found error, return -100, exit...\n",
+  "stderr": "",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -100,
+    "plate_index": 1,
+    "error_string": "Failed slicing the model. Please verify the slicing of all plates on Bambu Studio before uploading.",
+    "sliced_plates": [
+      {
+        "id": 1,
+        "warning_message": "Object can't be printed for empty layer between 20 and 30.\nObject: floating.stl\nMaybe parts of the object at these height are too thin, or the object has faulty mesh"
+      }
+    ]
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "Object can't be printed for empty layer between 20 and 30. Object: floating.stl Maybe parts of the object at these height are too thin, or the object has faulty mesh"
+}

@@ -1,0 +1,14 @@
+{
+  "source": "spec §2: an Orca record with a source line number",
+  "slicer": "orca",
+  "stdout": "run found error, return -5, exit...\n",
+  "stderr": "",
+  "cliLog": "1234, can not find filament_volume_map for x\n",
+  "resultJson": {
+    "return_code": -5,
+    "plate_index": 0,
+    "error_string": ""
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "can not find filament_volume_map for x"
+}

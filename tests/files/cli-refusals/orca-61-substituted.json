@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r2_probe_output.json › live/orca:petg_cool_plate_with_substituted_values",
+  "slicer": "orca",
+  "stdout": "run found error, return -61, exit...\n",
+  "stderr": "warning: /tmp/slice-nDGHtQ/input/preset.json: value \"bogus_seam\" for seam_position is not valid, using \"aligned\" instead\nwarning: /tmp/slice-nDGHtQ/input/preset.json: value \"bogus_pattern\" for top_surface_pattern is not valid, using \"monotonicline\" instead\nPlate 1: Cool Plate does not support filament 1\n",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -61,
+    "plate_index": 1,
+    "error_string": "Filaments are not compatible with the plate type. Please verify the slicing of all plates in Orca Slicer before uploading."
+  },
+  "workdir": "/tmp/slice-nDGHtQ",
+  "expected": "Plate 1: Cool Plate does not support filament 1"
+}

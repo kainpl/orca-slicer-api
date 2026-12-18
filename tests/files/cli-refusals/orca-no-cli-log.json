@@ -1,0 +1,14 @@
+{
+  "source": "spec §5: no cli.log",
+  "slicer": "orca",
+  "stdout": "run found error, return -100, exit...\n",
+  "stderr": "error: XDG_RUNTIME_DIR is invalid or not set in the environment.\n",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -100,
+    "plate_index": 1,
+    "error_string": ""
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": null
+}

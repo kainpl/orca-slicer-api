@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r4_orca_records_output.tsv › CLI_INVALID_PARAMS",
+  "slicer": "orca",
+  "stdout": "run found error, return -2, exit...\n",
+  "stderr": "",
+  "cliLog": "invalid plate id 2, total 1\n",
+  "resultJson": {
+    "return_code": -2,
+    "plate_index": 0,
+    "error_string": "Invalid parameters"
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "invalid plate id 2, total 1"
+}

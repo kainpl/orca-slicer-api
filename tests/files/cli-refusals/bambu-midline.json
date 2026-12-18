@@ -1,0 +1,14 @@
+{
+  "source": "spec §2: a record that starts mid-line after run: skip locked instance",
+  "slicer": "bambu",
+  "stdout": "run: skip locked instance foo[2026-12-18 00:00:00.000001] [0x00007aed5a3445c0] [error]   [BambuStudio.cpp:6000 run] got error when validate: X\nrun found error, return -51, exit...\n",
+  "stderr": "",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -51,
+    "plate_index": 1,
+    "error_string": ""
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "got error when validate: X"
+}

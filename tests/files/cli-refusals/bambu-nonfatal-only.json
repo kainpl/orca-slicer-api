@@ -1,0 +1,20 @@
+{
+  "source": "spec §5: only a non-fatal record before the exit marker",
+  "slicer": "bambu",
+  "stdout": "[2026-12-18 00:17:27.446929] [0x00007aed5a3445c0] [error]   [BambuStudio.cpp:7092 run] init opengl failed! skip thumbnail generating\nrun found error, return -100, exit...\n",
+  "stderr": "",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -100,
+    "plate_index": 1,
+    "error_string": "Failed slicing the model. Please verify the slicing of all plates on Bambu Studio before uploading.",
+    "sliced_plates": [
+      {
+        "id": 1,
+        "warning_message": ""
+      }
+    ]
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": null
+}

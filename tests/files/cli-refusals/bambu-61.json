@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r1_probe_output.json › bambu:petg_cool_plate",
+  "slicer": "bambu",
+  "stdout": "[2026-12-18 00:17:27.446929] [0x00007aed5a3445c0] [error]   [BambuStudio.cpp:8031 run] got error when validate: Plate 1: Cool Plate does not support filament 1\nrun found error, return -61, exit...\n",
+  "stderr": "Plate 1: Cool Plate does not support filament 1\n",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -61,
+    "plate_index": 1,
+    "error_string": "Filaments are not compatible with the plate type. Please verify the slicing of all plates in Bambu Studio before uploading."
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "Plate 1: Cool Plate does not support filament 1"
+}

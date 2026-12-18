@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r4_cli_output.json › orca/export_blocked_-13/B_logfile",
+  "slicer": "orca",
+  "stdout": "run found error, return -13, exit...\n",
+  "stderr": "error: XDG_RUNTIME_DIR is invalid or not set in the environment.\nProject export to /tmp/slice-AbCdEf/output/result.3mf failed\n",
+  "cliLog": "find_preset_vendor Could not find vendor for preset probe process\nerror_code 65550, description: Failed to detect any supported platform\nglfwInit return error, Error code: 65550, Error: Failed to detect any supported platform\nOpenGL context unavailable; skip thumbnail generating\nFailed to rename file: Is a directory\n",
+  "resultJson": {
+    "return_code": -13,
+    "plate_index": 0,
+    "error_string": "Failed exporting 3mf files."
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": "Project export to result.3mf failed"
+}

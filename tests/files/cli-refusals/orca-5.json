@@ -1,0 +1,14 @@
+{
+  "source": "review_spec_r1_probe_output.json › orca:huge_cube",
+  "slicer": "orca",
+  "stdout": "run found error, return -5, exit...\n",
+  "stderr": "operator(): can not resolve preset /tmp/slice-PlkVL4/input/printer.json: boost::filesystem::directory_iterator::construct: No such file or directory [system:2]: \"system\"\n",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -5,
+    "plate_index": 0,
+    "error_string": "The input preset file is invalid and can not be parsed."
+  },
+  "workdir": "/tmp/slice-PlkVL4",
+  "expected": "can not resolve preset printer.json: boost::filesystem::directory_iterator::construct: No such file or directory [system:2]: \"system\""
+}

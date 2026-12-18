@@ -1,0 +1,14 @@
+{
+  "source": "BambuStudio.cpp 8250",
+  "slicer": "bambu",
+  "stdout": "[2026-12-18 00:17:27.446929] [0x00007aed5a3445c0] [error]   [BambuStudio.cpp:8250 run] plate 1: found gcode unprintable! gcode_result->gcode_check_result.error_code = 8\nrun found error, return -104, exit...\n",
+  "stderr": "",
+  "cliLog": null,
+  "resultJson": {
+    "return_code": -104,
+    "plate_index": 1,
+    "error_string": ""
+  },
+  "workdir": "/tmp/slice-AbCdEf",
+  "expected": null
+}
