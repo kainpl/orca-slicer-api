@@ -65,6 +65,17 @@ describe("cliDiagnostic", () => {
     expect(said!.endsWith("END")).toBe(true);
   });
 
+  it("never cuts a character in half at the start of the kept end", () => {
+    // 600 UTF-16 units; keeping the last 499 by unit would start on the emoji's
+    // low surrogate, which a JSON reader turns into text no one can send.
+    const words = `${"a".repeat(100)}\u{1F600}${"b".repeat(498)}`;
+    const said = cliDiagnostic(run({ stderr: `${words}\n` }));
+    expect(said).not.toBeNull();
+    expect(() => encodeURIComponent(said!)).not.toThrow();
+    expect(Array.from(said!).length).toBe(500);
+    expect(said!.startsWith("…")).toBe(true);
+  });
+
   it("drops a stderr line with no letter in it (Arachne's coordinates)", () => {
     expect(cliDiagnostic(run({ stderr: "12.5, -3.25 : 7\n" }))).toBeNull();
   });

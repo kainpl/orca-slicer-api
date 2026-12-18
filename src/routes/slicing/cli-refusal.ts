@@ -168,10 +168,15 @@ function fromJournal(run: CliRun): string | null {
   return null;
 }
 
-/** Keep the end -- the slicer writes its reason last -- marked at the start. */
+/**
+ * Keep the end -- the slicer writes its reason last -- marked at the start.
+ * Counted in characters (code points), never UTF-16 units: a cut inside an
+ * emoji would start the words on a lone surrogate no reader can send on.
+ */
 function keepEnd(text: string): string {
-  return text.length > DIAGNOSTIC_LIMIT
-    ? `…${text.slice(-(DIAGNOSTIC_LIMIT - 1))}`
+  const chars = Array.from(text);
+  return chars.length > DIAGNOSTIC_LIMIT
+    ? `…${chars.slice(-(DIAGNOSTIC_LIMIT - 1)).join("")}`
     : text;
 }
 

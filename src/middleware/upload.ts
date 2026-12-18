@@ -184,8 +184,17 @@ export const uploadBundle = multer({
   limits: { fileSize: MAX_BUNDLE_UPLOAD_BYTES },
 });
 
+// A model's filename is read as UTF-8 (multer's default is latin1): a farm
+// sends "Мій кубик.stl" as UTF-8, and the slicer's words about a refusal quote
+// the name it was given. multer 2 passes defParamCharset to busboy;
+// @types/multer does not list it yet.
+const UTF8_NAMES: multer.Options & { defParamCharset?: string } = {
+  defParamCharset: "utf8",
+};
+
 export const uploadModel = multer({
   storage,
+  ...UTF8_NAMES,
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
 
@@ -209,6 +218,7 @@ export const uploadModel = multer({
 
 export const uploadFullPrint = multer({
   storage: modelStorage,
+  ...UTF8_NAMES,
   fileFilter: (req, file, cb) => {
     const profileFields = [
       "printerProfile",
