@@ -132,11 +132,11 @@ describe("importBundle", () => {
     // Build a tiny zip with a single unrelated file, no bundle_structure.json,
     // and no entries under printer/process/filament/. The fileFilter rejects
     // it on the first non-allowed entry name (stray.txt fails assertSafeEntryPath).
-    const archiver = (await import("archiver")).default;
+    const { ZipArchive } = await import("archiver");
     const stagingPath = path.join(scratchRoot, "stray.zip");
     await new Promise<void>((resolve, reject) => {
       const out = require("fs").createWriteStream(stagingPath);
-      const archive = archiver("zip");
+      const archive = new ZipArchive();
       out.on("close", () => resolve());
       out.on("error", reject);
       archive.on("error", reject);

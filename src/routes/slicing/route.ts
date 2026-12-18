@@ -10,7 +10,7 @@ import { getMetaDataFromFile, sliceModel } from "./slicing.service";
 import { progressStore } from "./progress-store";
 import fs from "fs/promises";
 import path from "path";
-import archiver from "archiver";
+import { ZipArchive } from "archiver";
 import {
   discardUpload,
   generateMetaDataHeaders,
@@ -116,7 +116,7 @@ router.post(
       res.set(generateMetaDataHeaders(metadata));
 
       res.attachment("result.zip");
-      const archive = archiver("zip", { zlib: { level: 9 } });
+      const archive = new ZipArchive({ zlib: { level: 9 } });
 
       archive.on("error", (err) => {
         throw new AppError(500, `Error creating archive: ${err.message}`);

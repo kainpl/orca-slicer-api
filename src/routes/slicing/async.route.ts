@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
-import archiver from "archiver";
+import { ZipArchive } from "archiver";
 import { uploadFullPrint } from "../../middleware/upload";
 import { AppError } from "../../middleware/error";
 import type {
@@ -162,7 +162,7 @@ router.get("/:requestId/result", async (req, res) => {
   }
 
   res.attachment("result.zip");
-  const archive = archiver("zip", { zlib: { level: 9 } });
+  const archive = new ZipArchive({ zlib: { level: 9 } });
 
   archive.on("error", (err) => {
     throw new AppError(500, `Error creating archive: ${err.message}`);

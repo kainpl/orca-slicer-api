@@ -1,7 +1,7 @@
 import { createWriteStream, promises as fs } from "fs";
 import * as os from "os";
 import * as path from "path";
-import archiver from "archiver";
+import { ZipArchive } from "archiver";
 import { Open } from "unzipper";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -180,7 +180,7 @@ describe("zip rewriting", () => {
   async function makeZip(file: string, entries: Array<[string, string]>) {
     await new Promise<void>((resolve, reject) => {
       const out = createWriteStream(file);
-      const zip = archiver("zip");
+      const zip = new ZipArchive();
       out.on("close", () => resolve());
       zip.on("error", reject);
       zip.pipe(out);
@@ -300,7 +300,7 @@ describe("applyBambuCliQuirks", () => {
     const file = path.join(dir, "p.3mf");
     await new Promise<void>((resolve, reject) => {
       const out = createWriteStream(file);
-      const zip = archiver("zip");
+      const zip = new ZipArchive();
       out.on("close", () => resolve());
       zip.on("error", reject);
       zip.pipe(out);
@@ -456,7 +456,7 @@ describe("the slice path feeds the quirks", () => {
       const file = path.join(dir, "old.3mf");
       await new Promise<void>((resolve, reject) => {
         const out = createWriteStream(file);
-        const zip = archiver("zip");
+        const zip = new ZipArchive();
         out.on("close", () => resolve());
         zip.on("error", reject);
         zip.pipe(out);
