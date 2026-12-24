@@ -51,4 +51,11 @@
 //      reason: stderr, the plate's warning, the CLI journal's last error
 //      record) beside the unchanged `message` and `details`; OrcaSlicer is
 //      given --logfile in the slice's workdir.
-export const SIDECAR_VERSION = 7;
+//   8  The hotends of a rack printer (H3C, P3C), Bambu Studio only:
+//      `extruderNozzleCount`, `extruderNozzleVolumeType` and
+//      `extruderNozzleDiameter`, so a filament is put on a hotend of the
+//      flow it needs (TPU 2.85 mm on the TPU285 one) and not sliced for one
+//      Standard hotend; without `nozzleVolumeType` the extruder's flow comes
+//      from the rack ("Hybrid" for mixed hotends). A malformed rack, or one
+//      sent to the OrcaSlicer image, is refused 400.
+export const SIDECAR_VERSION = 8;
