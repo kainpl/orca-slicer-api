@@ -56,6 +56,8 @@
 //      `extruderNozzleDiameter`, so a filament is put on a hotend of the
 //      flow it needs (TPU 2.85 mm on the TPU285 one) and not sliced for one
 //      Standard hotend; without `nozzleVolumeType` the extruder's flow comes
-//      from the rack ("Hybrid" for mixed hotends). A malformed rack, or one
-//      sent to the OrcaSlicer image, is refused 400.
+//      from the rack ("Hybrid" for mixed hotends). `filamentNozzleMap` names
+//      the hotend of each filament (from 1); without it the slicer takes the
+//      first one that can print it. A malformed rack, or one sent to the
+//      OrcaSlicer image, is refused 400.
 export const SIDECAR_VERSION = 8;

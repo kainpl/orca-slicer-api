@@ -67,8 +67,34 @@ describe("parseNozzleRack", () => {
       "a diameter that is not a number",
       { extruderNozzleCount: "1", extruderNozzleVolumeType: "Standard", extruderNozzleDiameter: "0.4mm" },
     ],
+    [
+      "a filament on a hotend the rack does not have",
+      { extruderNozzleCount: "2", extruderNozzleVolumeType: "Standard,Standard", filamentNozzleMap: "1,3" },
+    ],
+    [
+      "a filament on hotend 0",
+      { extruderNozzleCount: "2", extruderNozzleVolumeType: "Standard,Standard", filamentNozzleMap: "0" },
+    ],
+    [
+      "a filament's extruder beside its hotend",
+      {
+        extruderNozzleCount: "2",
+        extruderNozzleVolumeType: "Standard,Standard",
+        filamentNozzleMap: "1,2",
+        filamentMap: "1,1",
+      },
+    ],
+    ["filaments on the hotends of no rack", { filamentNozzleMap: "1" }],
   ])("refuses %s", (_label, bad) => {
     expect(() => parseNozzleRack(bad, "bambu")).toThrow(AppError);
+  });
+
+  it("takes the hotend of each filament", () => {
+    const rack = parseNozzleRack(
+      { extruderNozzleCount: "9", extruderNozzleVolumeType: H3C_TYPES, filamentNozzleMap: "2, 8" },
+      "bambu",
+    );
+    expect(rack?.filaments).toEqual([2, 8]);
   });
 
   it("refuses a rack on the OrcaSlicer image", () => {
@@ -90,6 +116,30 @@ describe("buildSliceArgs with a nozzle rack", () => {
     expect(value("--extruder-nozzle-volume-type")).toBe(H3C_TYPES);
     expect(value("--extruder-nozzle-diameter")).toBe(H3C_DIAMETERS);
     expect(args.at(-1)).toBe(base.inPath);
+  });
+
+  // Measured on 02.09.02.65: each filament is cut for the hotend named here.
+  it("names each filament's extruder, flow and hotend, which the CLI counts from 0", () => {
+    const args = buildSliceArgs({
+      ...base,
+      settings,
+      nozzleRack: {
+        counts: [1, 3],
+        volumeTypes: ["High Flow", "Standard", "TPU285", "TPU High Flow"],
+        filaments: [2, 1, 3, 4],
+      },
+    });
+    const value = (flag: string) => args[args.indexOf(flag) + 1];
+    expect(value("--filament-map")).toBe("2,1,2,2");
+    expect(value("--filament-map-mode")).toBe("Nozzle Manual");
+    expect(value("--filament-volume-map")).toBe("0,1,4,3");
+    expect(value("--filament-nozzle-map")).toBe("1,0,2,3");
+    expect(args.at(-1)).toBe(base.inPath);
+  });
+
+  it("leaves the hotends to the CLI when no filament names one", () => {
+    const args = buildSliceArgs({ ...base, settings, nozzleRack: { counts: [1], volumeTypes: ["Standard"] } });
+    expect(args.some((a) => a.startsWith("--filament-"))).toBe(false);
   });
 
   it("passes no diameters when the rack has none", () => {

@@ -119,6 +119,11 @@
                     "type": "string",
                     "example": "0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.2",
                     "description": "One diameter in mm per hotend, in the same order; a hotend of another size than the printer profile's is not used (optional)"
+                  },
+                  "filamentNozzleMap": {
+                    "type": "string",
+                    "example": "2,8",
+                    "description": "The hotend each filament is sliced for, one number from 1 per filament profile, in the order of the hotends above; without it the slicer takes the first hotend that can print the filament. Not together with filamentMap (optional)"
                   }
                 }
               }
@@ -288,6 +293,11 @@
                     "type": "string",
                     "example": "0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.4,0.2",
                     "description": "One diameter in mm per hotend, in the same order; a hotend of another size than the printer profile's is not used (optional)"
+                  },
+                  "filamentNozzleMap": {
+                    "type": "string",
+                    "example": "2,8",
+                    "description": "The hotend each filament is sliced for, one number from 1 per filament profile, in the order of the hotends above; without it the slicer takes the first hotend that can print the filament. Not together with filamentMap (optional)"
                   }
                 }
               }

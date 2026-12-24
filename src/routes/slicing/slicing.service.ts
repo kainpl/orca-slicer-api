@@ -743,6 +743,18 @@ export function buildSliceArgs(opts: {
     if (nozzleRack.diameters) {
       args.push("--extruder-nozzle-diameter", nozzleRack.diameters.join(","));
     }
+    if (nozzleRack.filaments) {
+      // "Nozzle Manual" wants all three: the extruder, the flow (the numbers
+      // of the CLI's NozzleVolumeType) and the hotend, counted from 0.
+      const hotends = nozzleRack.filaments;
+      args.push("--filament-map", hotends.map((h) => extruderOfHotend(nozzleRack, h)).join(","));
+      args.push("--filament-map-mode", "Nozzle Manual");
+      args.push(
+        "--filament-volume-map",
+        hotends.map((h) => BAMBU_STUDIO_FLOW_NUMBERS[nozzleRack.volumeTypes[h - 1]]).join(","),
+      );
+      args.push("--filament-nozzle-map", hotends.map((h) => h - 1).join(","));
+    }
   }
 
   if (settings.bedType) {
@@ -892,6 +904,15 @@ export function parseFilamentMap(
 // PrintConfig.cpp). Hybrid is left out: it names a profile's mixed slots,
 // never one extruder's nozzle. OrcaSlicer has no TPU285.
 const BAMBU_STUDIO_FLOWS = ["Standard", "High Flow", "TPU High Flow", "TPU285", "E3D High Flow"];
+// `NozzleVolumeType` in Bambu Studio's PrintConfig.hpp, for the options that
+// take the number (`filament_volume_map`); 2 is Hybrid.
+const BAMBU_STUDIO_FLOW_NUMBERS: Record<string, number> = {
+  Standard: 0,
+  "High Flow": 1,
+  "TPU High Flow": 3,
+  TPU285: 4,
+  "E3D High Flow": 5,
+};
 const ORCASLICER_FLOWS = ["Standard", "High Flow", "TPU High Flow", "E3D High Flow"];
 
 function nozzleVolumeTypes(flavor: string | undefined): Map<string, string> {
@@ -929,6 +950,9 @@ export interface NozzleRack {
   volumeTypes: string[];
   // One diameter per hotend, same order; undefined when not given.
   diameters?: string[];
+  // The hotend of each filament, 1-based through the rack; undefined leaves
+  // the choice to the CLI.
+  filaments?: number[];
 }
 
 function listOf(raw: unknown): string[] {
@@ -937,6 +961,13 @@ function listOf(raw: unknown): string[] {
     .split(/[,;]/)
     .map((e) => e.trim())
     .filter((e) => e.length > 0);
+}
+
+/** The 1-based extruder that carries hotend `hotend` (1-based through the rack). */
+function extruderOfHotend(rack: NozzleRack, hotend: number): number {
+  let left = hotend;
+  const index = rack.counts.findIndex((count) => (left -= count) <= 0);
+  return index + 1;
 }
 
 /**
@@ -955,7 +986,8 @@ export function parseNozzleRack(
   const counts = listOf(settings.extruderNozzleCount);
   const types = listOf(settings.extruderNozzleVolumeType);
   const diameters = listOf(settings.extruderNozzleDiameter);
-  if (counts.length === 0 && types.length === 0 && diameters.length === 0) {
+  const filaments = listOf(settings.filamentNozzleMap);
+  if (![counts, types, diameters, filaments].some((list) => list.length > 0)) {
     return undefined;
   }
   const invalid = (detail: string) =>
@@ -1000,10 +1032,19 @@ export function parseNozzleRack(
       }
     }
   }
+  for (const f of filaments) {
+    if (!/^[1-9]\d*$/.test(f) || Number(f) > total) {
+      throw invalid(`filamentNozzleMap must list hotends 1 to ${total}, got "${f}"`);
+    }
+  }
+  if (filaments.length > 0 && listOf(settings.filamentMap).length > 0) {
+    throw invalid("filamentNozzleMap names the extruder too: send no filamentMap beside it");
+  }
   return {
     counts: parsedCounts,
     volumeTypes,
     diameters: diameters.length > 0 ? diameters : undefined,
+    ...(filaments.length > 0 ? { filaments: filaments.map(Number) } : {}),
   };
 }
 

@@ -59,6 +59,11 @@ export interface SlicingSettings {
   extruderNozzleCount?: string;
   extruderNozzleVolumeType?: string;
   extruderNozzleDiameter?: string;
+  // With a rack: the hotend each filament prints on, one 1-based number per
+  // filament in plate order, counted through the rack ("2,8"). Left alone the
+  // CLI takes the first hotend that can print a filament, which need not be
+  // the one its spool feeds.
+  filamentNozzleMap?: string;
   // Bambu Studio color mixing (bambuddy#3919): renumber the project's filament
   // slots with the CLI's own remap (`--old-to-new-filament-map`), e.g. to add a
   // physical filament before the mixed ones, which Studio keeps after every
