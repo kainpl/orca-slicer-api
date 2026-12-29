@@ -20,7 +20,7 @@ on:
         type: string
         default: 2.5.3
       orca_after:
-        description: "OrcaSlicer it is updated to while BamDude slices"
+        description: "OrcaSlicer it is updated to while BamDude runs"
         type: string
         default: 2.5.4
 
@@ -134,12 +134,22 @@ jobs:
           $p = Start-Process "C:\check\orca-$env:ORCA_AFTER.exe" -ArgumentList '/S' -PassThru
           if (-not $p.WaitForExit(420000)) { $p.Kill($true); 'the installer still ran after 7 minutes' } else { "installer exit $($p.ExitCode)" }
           Get-Item 'C:\Program Files\OrcaSlicer\*' -Include orca-slicer.exe, OrcaSlicer.dll | Format-Table Name, Length, LastWriteTime
-          '-- how the slices that were running ended (a slice whose program was replaced may fail, but it must end)'
-          foreach ($job in $jobs) { check during $job }
+          '-- how the slices that were running ended'
+          foreach ($job in $jobs) { check during $job; if ($LASTEXITCODE) { exit 1 } }
+
+      # Silent, the installer passes over the files of a program that runs and still registers its own version, so the
+      # step above leaves the old program under the new number. Nothing holds the files here.
+      - name: OrcaSlicer is updated while nothing is sliced
+        if: ${{ !cancelled() }}
+        run: |
+          function check { python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE @args; if ($LASTEXITCODE) { exit 1 } }
+          if (Get-Process orca-slicer -ErrorAction SilentlyContinue) { throw 'an OrcaSlicer still runs' }
+          $p = Start-Process "C:\check\orca-$env:ORCA_AFTER.exe" -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(420000)) { $p.Kill($true); throw 'the installer still ran after 7 minutes' }
+          "installer exit $($p.ExitCode)"
+          Get-Item 'C:\Program Files\OrcaSlicer\*' -Include orca-slicer.exe, OrcaSlicer.dll | Format-Table Name, Length, LastWriteTime
           check ready 300 "orcaslicer=$env:ORCA_AFTER"
-          if ($LASTEXITCODE) { exit 1 }
           check slice 'after the update'
-          exit $LASTEXITCODE
 
       - name: The service is restarted
         if: ${{ !cancelled() }}

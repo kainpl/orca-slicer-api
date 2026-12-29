@@ -192,6 +192,7 @@ def models() -> list[tuple[str, bytes, tuple[str, str, str], int]]:
 
 def slice_all(farm: BamDude, note: str) -> None:
     failed = []
+    versions = {kind: source["installed"]["version"] for kind, source in farm.sources().items()}
     for name, content, (printer, process, filament), count in models():
         file_id = farm.upload(name, content)
         for kind in KINDS:
@@ -215,6 +216,8 @@ def slice_all(farm: BamDude, note: str) -> None:
                 f"{facts.get('filament_used_grams')} g {weights or ''} | {maker and maker[1]} |",
                 flush=True,
             )
+            if not maker or maker[1].split()[-1] != versions[kind]:
+                failed.append(f"{name} {kind}: BamDude names {versions[kind]}, the file {maker and maker[1]}")
     if failed:
         raise SystemExit("\n".join(failed))
 
