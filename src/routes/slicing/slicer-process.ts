@@ -7,11 +7,24 @@
 
 import { spawn, type ChildProcess } from "child_process";
 import { promises as fs } from "fs";
+import * as os from "os";
 
 // How much of each stream is kept.
 const OUTPUT_LIMIT = 16 * 1024 * 1024;
 
 const running = new Map<ChildProcess, () => void>();
+
+let belowNormal = false;
+
+/**
+ * From now on a slicer gives way to every other program of the computer. For
+ * the service beside a farm: a heavy slice must not take the processor from
+ * the printers' connections. The service itself keeps its priority, or it
+ * could not even answer on a busy computer.
+ */
+export function slicersGiveWay(yes = true): void {
+  belowNormal = yes;
+}
 
 /** The slicer was ended by us, not by itself. */
 export class SlicerEnded extends Error {
@@ -73,6 +86,13 @@ export async function runSlicer(
       env: { ...process.env, TMPDIR: tmpDir, TEMP: tmpDir, TMP: tmpDir },
       windowsHide: true,
     });
+    if (belowNormal && child.pid !== undefined) {
+      try {
+        os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {
+        // It has ended already, or the system does not allow it: it slices all the same.
+      }
+    }
     const stdout = collector(child.stdout);
     const stderr = collector(child.stderr);
     let ended = false;

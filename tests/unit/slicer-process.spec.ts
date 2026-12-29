@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { existsSync, promises as fs } from "fs";
 import * as os from "os";
 import * as path from "path";
-import { SlicerEnded, endAllSlicers, runSlicer, signedExitCode } from "../../src/routes/slicing/slicer-process";
+import { SlicerEnded, endAllSlicers, runSlicer, signedExitCode, slicersGiveWay } from "../../src/routes/slicing/slicer-process";
 
 // The stand-in slicer is Node itself with a script, so these run everywhere.
 let dir: string;
@@ -85,6 +85,20 @@ describe("runSlicer", () => {
     await waitFor(() => existsSync(path.join(dir, "pid")));
     endAllSlicers();
     await expect(run).rejects.toBeInstanceOf(SlicerEnded);
+  });
+
+  it("gives way to the other programs of the computer when told to", async () => {
+    // Asked a moment after the start: the priority is set once the process exists.
+    const args = await script(`setTimeout(() => process.stdout.write(String(require("os").getPriority())), 300)`);
+    const usual = await runSlicer(process.execPath, args, { tmpDir: dir });
+    slicersGiveWay();
+    try {
+      const lowered = await runSlicer(process.execPath, args, { tmpDir: dir });
+      expect(Number(usual.stdout)).toBe(os.getPriority());
+      expect(Number(lowered.stdout)).toBe(os.constants.priority.PRIORITY_BELOW_NORMAL);
+    } finally {
+      slicersGiveWay(false);
+    }
   });
 
   it("a program that is not there is its own failure", async () => {

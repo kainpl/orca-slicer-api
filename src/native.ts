@@ -11,6 +11,7 @@ import type { AddressInfo } from "net";
 import express from "express";
 import { errorHandler } from "./middleware/error";
 import { requireToken } from "./middleware/token";
+import { slicersGiveWay } from "./routes/slicing/slicer-process";
 import health from "./routes/health/route";
 import profiles from "./routes/profiles/route";
 import slicing from "./routes/slicing/route";
@@ -41,6 +42,7 @@ export function startNative(env: NodeJS.ProcessEnv = process.env) {
   // The slicer inherits this environment, and has no use for either.
   delete env.SIDECAR_TOKEN;
   delete env.READY_FILE;
+  slicersGiveWay();
   const server = configureNativeApp(token).listen(0, "127.0.0.1", (error?: Error) => {
     if (error) throw error;
     writeReadyFile(readyFile, (server.address() as AddressInfo).port);

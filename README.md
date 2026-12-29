@@ -208,10 +208,11 @@ It is configured by its environment:
 | `SLICER_VERSION` | Its version, for `/health`; `--help` is then not run (OrcaSlicer's Windows build prints nothing to it) |
 | `SLICER_FLAVOR`, `DATA_PATH`, `BUNDLED_PROFILES_PATH`, `FILAMENT_LIBRARY_PATH` | As in the container |
 
-It answers `/health`, `/profiles`, `/slice` and `/slice/progress`. What differs on Windows:
+It answers `/health`, `/profiles`, `/slice` and `/slice/progress`. What differs from the container:
 
-- the slicers report no progress there, so `/slice/progress/:id` answers 404;
-- OrcaSlicer writes no `result.json` there: a refusal is recognised by the exit code;
+- the slicer runs at a lower priority than the other programs (the service itself does not);
+- on Windows the slicers report no progress, so `/slice/progress/:id` answers 404;
+- OrcaSlicer writes no `result.json` on Windows: a refusal is recognised by the exit code;
 - OrcaSlicer's Windows build holds its presets packed, so `BUNDLED_PROFILES_PATH` must point at `resources/profiles/BBL` of the sources of the same version.
 
 ## Async Slicing
