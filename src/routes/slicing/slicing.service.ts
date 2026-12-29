@@ -3,7 +3,7 @@ import { Socket } from "net";
 import { StringDecoder } from "string_decoder";
 import * as path from "path";
 import * as os from "os";
-import { spawn, execFile } from "child_process";
+import { execFile } from "child_process";
 import { AppError } from "../../middleware/error";
 import type {
   SlicingSettings,
@@ -26,6 +26,8 @@ import {
 import { applyBambuCliQuirks, isBambuStudio } from "./cli-quirks";
 import { cliLogPath, cliRefusal, cliSlicer } from "./cli-refusal";
 import { progressStore, parseProgressLine } from "./progress-store";
+import { SlicerEnded, runSlicer, signedExitCode, type SlicerRun } from "./slicer-process";
+import { fileNameForSlicer } from "./file-name";
 import { resolveBundlePresetPath } from "../profiles/bundle.service";
 
 /**
@@ -62,11 +64,25 @@ async function placeModelFile(
   }
 }
 
+/**
+ * Remove a slice's folder. Never throws: the slice's own answer matters more,
+ * and Windows may hold a file for a moment after the slicer is gone.
+ */
+export async function removeWorkdir(workdir: string): Promise<void> {
+  try {
+    await fs.rm(workdir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch (error) {
+    console.warn(`Could not remove ${workdir}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 export async function sliceModel(
   file: ModelSource,
   filename: string,
   settings: SlicingSettings,
   tempProfiles?: UploadedProfiles,
+  // Aborted when nobody waits for the slice any more: the slicer is ended.
+  signal?: AbortSignal,
 ): Promise<SliceResult> {
   // Checked before anything is created on disk. This used to sit just above
   // the spawn, by which point the workdir existed and held a full copy of the
@@ -102,7 +118,7 @@ export async function sliceModel(
     await fs.mkdir(inputDir, { recursive: true });
     await fs.mkdir(outputDir, { recursive: true });
 
-    inPath = path.join(inputDir, filename);
+    inPath = path.join(inputDir, fileNameForSlicer(filename));
     await placeModelFile(file, inPath);
   } catch (error) {
     throw new AppError(
@@ -130,7 +146,7 @@ export async function sliceModel(
       libraryProfilesPath: getFilamentLibraryPath(),
     }));
   } catch (error) {
-    await fs.rm(workdir, { recursive: true, force: true });
+    await removeWorkdir(workdir);
     throw error;
   }
 
@@ -166,121 +182,93 @@ export async function sliceModel(
   // structured JSON progress events land in the ProgressStore — BamDude
   // polls /slice/progress/:requestId in parallel with this call to drive
   // a live progress toast.
-  let cliStdout = "";
-  let cliStderr = "";
   const requestId = settings.requestId;
-  let fifoPath: string | undefined;
   let progressReader: { close: () => void } | undefined;
-  if (requestId) {
-    progressStore.start(requestId);
-    fifoPath = path.join(workdir, `progress.fifo`);
+  // Neither slicer's Windows build reads `--pipe`, and Windows has no FIFOs.
+  if (requestId && process.platform !== "win32") {
+    const fifoPath = path.join(workdir, `progress.fifo`);
     try {
       // mkfifo isn't in node's fs API; shell out via the busybox/util-linux
       // binary that's present in every distro the sidecar runs on.
       await new Promise<void>((resolve, reject) => {
-        execFile("mkfifo", [fifoPath as string], (err) => (err ? reject(err) : resolve()));
+        execFile("mkfifo", [fifoPath], (err) => (err ? reject(err) : resolve()));
       });
       // The reader first: the slicer is told of the pipe only once its read
       // end is open.
       progressReader = startProgressReader(fifoPath, requestId);
+      // Only a slice that reports has an entry: without one /slice/progress
+      // answers 404, and the farm knows there is nothing to wait for. An entry
+      // that never moved read as a slicer gone silent.
+      progressStore.start(requestId);
       args.push("--pipe", fifoPath);
     } catch (err) {
       // FIFO creation is best-effort — if it fails (e.g. mkfifo missing,
       // unsupported FS), fall back to the no-progress path rather than
       // failing the slice.
       console.warn(`Progress FIFO setup failed: ${(err as Error).message}`);
-      fifoPath = undefined;
     }
   }
+  const endProgress = () => {
+    if (!progressReader || !requestId) return;
+    progressReader.close();
+    progressStore.finish(requestId);
+  };
+
+  let run: SlicerRun;
   try {
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(process.env.ORCASLICER_PATH as string, args, {
-        // Inherit env so DISPLAY / XDG_* etc. (used by some slicer plugins)
-        // remain consistent with the previous execFile invocation.
-        env: process.env,
-      });
-      // Buffer stdout/stderr — same 16MB cap the old execFile path used.
-      const STDOUT_LIMIT = 16 * 1024 * 1024;
-      const stdoutChunks: Buffer[] = [];
-      const stderrChunks: Buffer[] = [];
-      let stdoutLen = 0;
-      let stderrLen = 0;
-      child.stdout?.on("data", (chunk: Buffer) => {
-        if (stdoutLen + chunk.length <= STDOUT_LIMIT) {
-          stdoutChunks.push(chunk);
-          stdoutLen += chunk.length;
-        }
-      });
-      child.stderr?.on("data", (chunk: Buffer) => {
-        if (stderrLen + chunk.length <= STDOUT_LIMIT) {
-          stderrChunks.push(chunk);
-          stderrLen += chunk.length;
-        }
-      });
-      child.on("error", reject);
-      child.on("exit", (code, signal) => {
-        cliStdout = Buffer.concat(stdoutChunks).toString("utf-8");
-        cliStderr = Buffer.concat(stderrChunks).toString("utf-8");
-        if (code === 0) {
-          resolve();
-        } else {
-          const detail = signal ? `signal ${signal}` : `exit code ${code}`;
-          reject(new Error(`Slicer process failed (${detail})`));
-        }
-      });
+    run = await runSlicer(process.env.ORCASLICER_PATH, args, {
+      tmpDir: path.join(workdir, "tmp"),
+      signal,
     });
   } catch (err) {
-    if (progressReader) progressReader.close();
-    if (requestId) progressStore.finish(requestId);
-    const resultJsonPath = path.join(outputDir, "result.json");
+    endProgress();
+    await removeWorkdir(workdir);
+    if (err instanceof SlicerEnded) throw new AppError(499, err.message);
+    throw new AppError(500, "Failed to slice the model", formatCliFailure(err, "", ""));
+  }
+
+  if (run.exitCode !== 0) {
+    endProgress();
+    const exitCode = signedExitCode(run.exitCode);
+    const how = run.signal ? `signal ${run.signal}` : `exit code ${exitCode}`;
+    const details = formatCliFailure(new Error(`Slicer process failed (${how})`), run.stdout, run.stderr);
     let json;
     try {
-      const content = await fs.readFile(resultJsonPath, "utf-8");
-      json = JSON.parse(content);
+      json = JSON.parse(await fs.readFile(path.join(outputDir, "result.json"), "utf-8"));
     } catch {
-      await fs.rm(workdir, { recursive: true, force: true });
-      throw new AppError(
-        500,
-        "Failed to slice the model",
-        formatCliFailure(err, cliStdout, cliStderr),
-      );
+      json = null;
     }
-
-    if (json?.error_string) {
-      const message = `Slicing failed with error from slicer: ${json.error_string}`;
-      const details = formatCliFailure(err, cliStdout, cliStderr);
-      // Read before the workdir goes; none is no failure (OrcaSlicer opens
-      // the file with its first record).
-      const cliLog = logFile ? await fs.readFile(logFile, "utf-8").catch(() => null) : null;
-      const coded = cliRefusal(
-        {
-          slicer: cliSlicer(process.env.SLICER_FLAVOR),
-          stdout: cliStdout,
-          stderr: cliStderr,
-          cliLog,
-          resultJson: json,
-          workdir,
-        },
-        message,
-        details,
-      );
-      await fs.rm(workdir, { recursive: true, force: true });
-      throw coded ?? new AppError(500, message, details);
-    }
-
-    await fs.rm(workdir, { recursive: true, force: true });
-    throw new AppError(
-      500,
-      "Failed to slice the model",
-      formatCliFailure(err, cliStdout, cliStderr),
-    );
+    const message = json?.error_string
+      ? `Slicing failed with error from slicer: ${json.error_string}`
+      : "Failed to slice the model";
+    // Read before the workdir goes; none is no failure (OrcaSlicer opens
+    // the file with its first record).
+    const cliLog = logFile ? await fs.readFile(logFile, "utf-8").catch(() => null) : null;
+    // A result.json without the slicer's words is answered plainly, as ever.
+    const coded =
+      json && !json.error_string
+        ? null
+        : cliRefusal(
+            {
+              slicer: cliSlicer(process.env.SLICER_FLAVOR),
+              stdout: run.stdout,
+              stderr: run.stderr,
+              cliLog,
+              resultJson: json,
+              exitCode: process.platform === "win32" ? exitCode : null,
+              workdir,
+            },
+            message,
+            details,
+          );
+    await removeWorkdir(workdir);
+    throw coded ?? new AppError(500, message, details);
   }
 
   // Slice succeeded — close the progress reader and schedule the
   // request_id's grace cleanup so a final poll still sees the terminal
   // frame ("All done, Success" / total_percent=100).
-  if (progressReader) progressReader.close();
-  if (requestId) progressStore.finish(requestId);
+  endProgress();
 
   const files = await fs.readdir(outputDir);
   let resultFiles: string[];

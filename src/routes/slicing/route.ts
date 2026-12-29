@@ -6,9 +6,8 @@ import type {
   SlicingSettings,
   UploadedProfiles,
 } from "./models";
-import { getMetaDataFromFile, sliceModel } from "./slicing.service";
+import { getMetaDataFromFile, removeWorkdir, sliceModel } from "./slicing.service";
 import { progressStore } from "./progress-store";
-import fs from "fs/promises";
 import path from "path";
 import { ZipArchive } from "archiver";
 import {
@@ -68,6 +67,12 @@ router.post(
 
     const modelFile = files["file"][0];
 
+    // The farm that gave up closes the connection: the slicer ends with it.
+    const caller = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) caller.abort();
+    });
+
     let sliced;
     try {
       sliced = await sliceModel(
@@ -80,6 +85,7 @@ router.post(
           preset: files["presetProfile"]?.[0]?.buffer,
           filaments: files["filamentProfile"]?.map((f) => f.buffer) ?? [],
         } satisfies UploadedProfiles,
+        caller.signal,
       );
     } finally {
       // No-op once sliceModel has moved the upload into its workdir; the
@@ -88,15 +94,18 @@ router.post(
     }
     const { gcodes, workdir } = sliced;
 
-    if (gcodes.length === 1) {
-      try {
-        const metadata = await getMetaDataFromFile(gcodes[0]);
-        res.set(generateMetaDataHeaders(metadata));
+    // The folder goes once the answer is over, sent whole or cut short.
+    if (caller.signal.aborted) {
+      await removeWorkdir(workdir);
+      return;
+    }
+    res.on("close", () => void removeWorkdir(workdir));
 
-        res.download(gcodes[0]);
-      } finally {
-        await fs.rm(workdir, { recursive: true, force: true });
-      }
+    if (gcodes.length === 1) {
+      const metadata = await getMetaDataFromFile(gcodes[0]);
+      res.set(generateMetaDataHeaders(metadata));
+
+      res.download(gcodes[0]);
     } else if (gcodes.length > 1) {
       const metadata: SliceMetaData = {
         printTime: 0,
@@ -120,10 +129,6 @@ router.post(
 
       archive.on("error", (err) => {
         throw new AppError(500, `Error creating archive: ${err.message}`);
-      });
-
-      res.on("finish", async () => {
-        await fs.rm(workdir, { recursive: true, force: true });
       });
 
       archive.pipe(res);

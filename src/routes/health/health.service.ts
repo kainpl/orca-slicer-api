@@ -61,6 +61,10 @@ async function checkSlicer(orcaPath: string): Promise<SlicerCheck> {
   } catch (error) {
     return { available: false, error: messageOf(error) };
   }
+  // Whoever starts this service beside an installed slicer knows its version:
+  // OrcaSlicer's Windows build answers `--help` with nothing at all.
+  const stated = process.env.SLICER_VERSION;
+  if (stated) return { available: true, version: stated };
   try {
     const helpOutput = await runHelp(orcaPath);
     // Extract version from output like "OrcaSlicer-2.3.1:", "OrcaSlicer-01.10.01.50:",

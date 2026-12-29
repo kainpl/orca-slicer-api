@@ -7,7 +7,19 @@ const input = (name: string) => fs.readFileSync(path.join(__dirname, "../files/i
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("Slice progress", () => {
-  it("reports the slicer's progress through the pipe, to its terminal frame", async () => {
+  // Neither slicer's Windows build reports progress. The answer says so, so
+  // that the farm bounds the whole slice instead of waiting for silence.
+  it.runIf(process.platform === "win32")("has none to report on Windows", async () => {
+    await request
+      .post("/slice")
+      .responseType("blob")
+      .attach("file", input("Cube.3mf"), "Cube.3mf")
+      .field("requestId", "e2e-no-progress")
+      .expect(200);
+    await request.get("/slice/progress/e2e-no-progress").expect(404);
+  });
+
+  it.skipIf(process.platform === "win32")("reports the slicer's progress through the pipe, to its terminal frame", async () => {
     await request
       .post("/slice")
       .responseType("blob")

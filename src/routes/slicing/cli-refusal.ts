@@ -29,6 +29,9 @@ export interface CliRun {
   // that wrote no record -- Orca opens the file with its first one).
   cliLog: string | null;
   resultJson: unknown;
+  // The CLI's own number read from its exit, where an exit carries it whole
+  // (Windows; see `exitedWith`). Null on Linux, which keeps eight bits.
+  exitCode?: number | null;
   // The slice's temporary folder: its paths are named by the file alone.
   workdir: string;
 }
@@ -51,6 +54,7 @@ const NON_FATAL_STDERR: RegExp[] = [
 ];
 
 const LETTER = /\p{L}/u;
+const WINDOWS_PATH = /^[a-z]:[\\/]/i;
 
 // Error records the pinned versions write before a refusal that are not its
 // reason. An exit that writes no record of its own leaves the last early one
@@ -97,7 +101,12 @@ export function cleanSlicerText(
   fromCliLog = false,
 ): string {
   let said = text;
-  if (workdir) {
+  if (WINDOWS_PATH.test(workdir)) {
+    // Either separator, doubled in some records, and no case.
+    const folders = workdir.split(/[\\/]+/).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const dir = new RegExp(`${folders.join("[\\\\/]+")}[\\\\/]+(?:(?:input|output)[\\\\/]+)?`, "gi");
+    said = said.replace(dir, "");
+  } else if (workdir) {
     for (const dir of [`${workdir}/input/`, `${workdir}/output/`, `${workdir}/`]) {
       said = said.split(dir).join("");
     }
@@ -203,14 +212,25 @@ export function cliLogPath(workdir: string, flavor: string | undefined): string 
 }
 
 /**
+ * The number of the CLI's own table it exited with, or null. OrcaSlicer writes
+ * result.json on Linux only, so its Windows build says the number nowhere else
+ * than in the exit code. The table is negative and small: a crash is a large
+ * negative number (0xC0000005), and 1 is what any program answers.
+ */
+function exitedWith(exitCode: number | null | undefined): number | null {
+  return typeof exitCode === "number" && exitCode < 0 && exitCode >= -255 ? exitCode : null;
+}
+
+/**
  * The refusal of a CLI that exited with a number of its own table, or null
- * when result.json names none (no `return_code`, not an integer, or 0): the
- * answer is then the plain one it always was. `message` and `details` are the
- * plain answer's, unchanged, for callers that read only those.
+ * when neither result.json (no `return_code`, not an integer, or 0) nor the
+ * exit names one: the answer is then the plain one it always was. `message`
+ * and `details` are the plain answer's, unchanged, for callers that read only
+ * those.
  */
 export function cliRefusal(run: CliRun, message: string, details: string): AppError | null {
   const result = run.resultJson as { return_code?: unknown; error_string?: unknown } | null;
-  const code = result?.return_code;
+  const code = result ? result.return_code : exitedWith(run.exitCode);
   if (typeof code !== "number" || !Number.isInteger(code) || code === 0) return null;
   return new AppError(500, message, details, CLI_REFUSED, {
     return_code: String(code),
