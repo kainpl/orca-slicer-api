@@ -192,6 +192,28 @@ reports none predates it and counts as older.
 
 **WARNING**: No authentication or authorization is implemented. This service should never be exposed directly to the public internet without adding proper security layers.
 
+The one exception is the native service below: it listens on `127.0.0.1` only and answers only requests that carry its token.
+
+## For a slicer installed on the same computer
+
+`npm run bundle:native -- <folder>` packs the service into one file, `slicer-wrapper.mjs`, that needs only Node 22 or newer: no Docker, no `node_modules`. `LICENSES.txt` beside it holds the licences of the packages inside, `slicer-wrapper.json` its version. BamDude ships this file and starts it itself, on Windows, for a Bambu Studio or an OrcaSlicer the user has installed.
+
+It is configured by its environment:
+
+| Variable | Meaning |
+|---|---|
+| `SIDECAR_TOKEN` | Required. Every request must carry it in `X-Sidecar-Token`; any other is answered 401 |
+| `READY_FILE` | Required. Written once the service listens: `{"port": …, "sidecarVersion": …}`. The system chooses the port |
+| `ORCASLICER_PATH` | The slicer's executable |
+| `SLICER_VERSION` | Its version, for `/health`; `--help` is then not run (OrcaSlicer's Windows build prints nothing to it) |
+| `SLICER_FLAVOR`, `DATA_PATH`, `BUNDLED_PROFILES_PATH`, `FILAMENT_LIBRARY_PATH` | As in the container |
+
+It answers `/health`, `/profiles`, `/slice` and `/slice/progress`. What differs on Windows:
+
+- the slicers report no progress there, so `/slice/progress/:id` answers 404;
+- OrcaSlicer writes no `result.json` there: a refusal is recognised by the exit code;
+- OrcaSlicer's Windows build holds its presets packed, so `BUNDLED_PROFILES_PATH` must point at `resources/profiles/BBL` of the sources of the same version.
+
 ## Async Slicing
 
 The API supports asynchronous slicing via the `/slice-async` endpoint to handle bigger models that take longer to slice, without running into HTTP timeouts.

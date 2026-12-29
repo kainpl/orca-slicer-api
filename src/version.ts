@@ -60,4 +60,17 @@
 //      the hotend of each filament (from 1); without it the slicer takes the
 //      first one that can print it. A malformed rack, or one sent to the
 //      OrcaSlicer image, is refused 400.
-export const SIDECAR_VERSION = 8;
+//   9  The slicer ends with the request it was started for: a caller that
+//      closed the connection, or this service stopping, ends it (it used to go
+//      on to the end for nobody). Its temporary folder is the slice's own and
+//      goes with it. A slice without a progress pipe (Windows has none) has no
+//      progress entry, so /slice/progress answers 404 instead of a zero that
+//      never moves. On Windows a refusal without result.json (OrcaSlicer
+//      writes one on Linux only) is `cli_refused` by the exit code, Windows
+//      paths are dropped from the slicer's words, and a model's name is made
+//      one Windows can hold. `SLICER_VERSION` states the slicer's version, and
+//      `--help` is then not run. `npm run bundle:native` packs the service
+//      BamDude runs for an installed slicer: 127.0.0.1, a port of the
+//      system's choice named in READY_FILE, and a token (SIDECAR_TOKEN) in
+//      `X-Sidecar-Token`.
+export const SIDECAR_VERSION = 9;
