@@ -56,7 +56,11 @@ for (const input of Object.keys(metafile.inputs)) {
   const license = typeof stated === "string" ? stated : stated?.type;
   if (!license) throw new Error(`${name} names no licence`);
   const files = readdirSync(dir).filter((file) => /^(?:licen[cs]e|copying|notice)/i.test(file)).sort();
-  const text = files.map((file) => readFileSync(path.join(dir, file), "utf-8").replace(/\r\n?/g, "\n").trim()).join("\n\n");
+  const read = (file) => readFileSync(path.join(dir, file), "utf-8").replace(/\r\n?/g, "\n").trim();
+  // A package without a licence file has the text at the end of its README.
+  const readme = readdirSync(dir).find((file) => /^readme/i.test(file));
+  const text = files.map(read).join("\n\n") || /^#+ *licen[cs]e\b[^\n]*\n([\s\S]+)$/im.exec(readme ? read(readme) : "")?.[1].trim();
+  if (!text) throw new Error(`${name} ships no licence text`);
   packages.set(`${name}@${manifest.version}`, { name, version: manifest.version, license, text });
 }
 const listed = [...packages.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, value]) => value);
@@ -66,7 +70,7 @@ const licenses = [
   "",
   ...listed.map(({ name, version, license, text }) => {
     const line = "=".repeat(78);
-    return `${line}\n${name} ${version} – ${license}\n${line}\n\n${text || `(the package ships no licence text; ${license})`}\n`;
+    return `${line}\n${name} ${version} – ${license}\n${line}\n\n${text}\n`;
   }),
 ].join("\n");
 
