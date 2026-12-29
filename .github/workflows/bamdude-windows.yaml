@@ -22,7 +22,7 @@ on:
       orca_after:
         description: "OrcaSlicer it is updated to while BamDude runs"
         type: string
-        default: 2.5.4
+        default: 2.5.5
 
 permissions:
   contents: read

@@ -1,6 +1,6 @@
 FROM ubuntu:24.04
 
-ARG ORCA_VERSION=2.5.4
+ARG ORCA_VERSION=2.5.5
 WORKDIR /app
 
 RUN apt-get update \

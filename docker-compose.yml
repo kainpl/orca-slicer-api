@@ -40,8 +40,8 @@ services:
     build:
       context: .
       args:
-        ORCA_VERSION: "${ORCA_VERSION:-2.5.4}"
-    image: orca-slicer-api:resolver-orca${ORCA_VERSION:-2.5.4}
+        ORCA_VERSION: "${ORCA_VERSION:-2.5.5}"
+    image: orca-slicer-api:resolver-orca${ORCA_VERSION:-2.5.5}
     container_name: orca-slicer-api
     restart: unless-stopped
     ports:
