@@ -1,0 +1,186 @@
+name: BamDude on Windows with installed slicers
+
+# By hand, before a release of either repository that touches how BamDude runs this wrapper on Windows: the real
+# BamDude installer, its service under LocalSystem and the slicers from their own installers, on a machine that is
+# thrown away afterwards. It installs services and programs - runners only, never a desk. Nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bamdude_ref:
+        description: "The branch, tag or commit of kainpl/bamdude to install"
+        type: string
+        default: dev
+      bambu:
+        description: "Bambu Studio"
+        type: string
+        default: 02.09.02.65
+      orca_before:
+        description: "OrcaSlicer BamDude meets first"
+        type: string
+        default: 2.5.3
+      orca_after:
+        description: "OrcaSlicer it is updated to while BamDude slices"
+        type: string
+        default: 2.5.4
+
+permissions:
+  contents: read
+
+jobs:
+  installed-slicers:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      BAMDUDE_REF: ${{ inputs.bamdude_ref }}
+      BAMBU: ${{ inputs.bambu }}
+      ORCA_BEFORE: ${{ inputs.orca_before }}
+      ORCA_AFTER: ${{ inputs.orca_after }}
+      STATE: C:\check\token
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: wrapper
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: kainpl/bamdude
+          ref: ${{ env.BAMDUDE_REF }}
+          path: bamdude
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Build the BamDude installer
+        working-directory: bamdude/installers/windows
+        run: |
+          python -m pip install (Select-String -Path ../../requirements.lock -Pattern '^psutil==').Line
+          python build.py
+          if ($LASTEXITCODE) { exit 1 }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /Q bamdude.iss
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Install the slicers as a person does
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force C:\check | Out-Null
+          gh release download "v$env:BAMBU" -R bambulab/BambuStudio -p '*.exe' -O C:\check\bambu.exe
+          foreach ($v in $env:ORCA_BEFORE, $env:ORCA_AFTER) {
+            gh release download "v$v" -R OrcaSlicer/OrcaSlicer -p "OrcaSlicer_Windows_Installer_V${v}_x64.exe" -O "C:\check\orca-$v.exe"
+          }
+          foreach ($exe in 'C:\check\bambu.exe', "C:\check\orca-$env:ORCA_BEFORE.exe") {
+            $p = Start-Process $exe -ArgumentList '/S' -PassThru
+            if (-not $p.WaitForExit(420000)) { $p.Kill($true); throw "$exe still ran after 7 minutes" }
+            "$exe exit $($p.ExitCode)"
+          }
+
+      - name: Install BamDude with its service
+        run: |
+          $setup = (Get-ChildItem bamdude/installers/windows/build/output -Filter 'bamdude-*-windows-x64-setup.exe').FullName
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=C:\check\setup.log' -PassThru
+          if (-not $p.WaitForExit(1500000)) { $p.Kill($true); throw 'Setup still ran after 25 minutes' }
+          "setup exit $($p.ExitCode)"
+          foreach ($i in 1..120) { try { Invoke-RestMethod http://127.0.0.1:8000/health; break } catch { Start-Sleep 2 } }
+          Get-CimInstance Win32_Service -Filter "Name='BamDude'" | Format-Table Name, State, StartName, ProcessId
+
+      - name: Choose the installed slicers
+        run: |
+          function check { python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE @args; if ($LASTEXITCODE) { exit 1 } }
+          check sources
+          check choose installed
+          check ready 300 "orcaslicer=$env:ORCA_BEFORE"
+          check sources
+          '-- who may write where the slicing service works'
+          $acl = icacls C:\ProgramData\BamDude\data\slicer-local
+          $acl
+          if ($acl -match 'BUILTIN\\Users|Everyone|Authenticated Users') { throw 'other users of the computer can change it' }
+
+      - name: Slice with them
+        run: |
+          $watch = Start-Job { while ($true) { Get-CimInstance Win32_Process -Filter "Name='bambu-studio.exe' or Name='orca-slicer.exe'" | ForEach-Object { $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner; "$($_.Name) session=$($_.SessionId) owner=$($o.Domain)\$($o.User) priority=$($_.Priority)" }; Start-Sleep -Milliseconds 400 } }
+          python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE slice service
+          $code = $LASTEXITCODE
+          Receive-Job $watch -ErrorAction SilentlyContinue | Group-Object | Format-Table Count, Name -AutoSize; Stop-Job $watch
+          exit $code
+
+      - name: A person has both slicers open
+        if: ${{ !cancelled() }}
+        run: |
+          $open = 'C:\Program Files\Bambu Studio\bambu-studio.exe', 'C:\Program Files\OrcaSlicer\orca-slicer.exe' | ForEach-Object { Start-Process $_ -PassThru }
+          Start-Sleep 25
+          $open | ForEach-Object { "$($_.ProcessName) $($_.Id) exited=$($_.HasExited)" }
+          python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE slice 'beside an open one'
+          $code = $LASTEXITCODE
+          $open | ForEach-Object { "$($_.ProcessName) $($_.Id) exited=$($_.HasExited)"; if (-not $_.HasExited) { $_.Kill($true) } }
+          exit $code
+
+      - name: OrcaSlicer is updated while BamDude slices
+        if: ${{ !cancelled() }}
+        run: |
+          function check { python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE @args }
+          $jobs = "$(check started)".Trim().Split(' ')
+          "jobs $jobs"
+          Start-Sleep 5
+          Get-Process bambu-studio, orca-slicer -ErrorAction SilentlyContinue | Format-Table Id, Name, StartTime
+          $p = Start-Process "C:\check\orca-$env:ORCA_AFTER.exe" -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(420000)) { $p.Kill($true); 'the installer still ran after 7 minutes' } else { "installer exit $($p.ExitCode)" }
+          Get-Item 'C:\Program Files\OrcaSlicer\*' -Include orca-slicer.exe, OrcaSlicer.dll | Format-Table Name, Length, LastWriteTime
+          '-- how the slices that were running ended (a slice whose program was replaced may fail, but it must end)'
+          foreach ($job in $jobs) { check during $job }
+          check ready 300 "orcaslicer=$env:ORCA_AFTER"
+          if ($LASTEXITCODE) { exit 1 }
+          check slice 'after the update'
+          exit $LASTEXITCODE
+
+      - name: The service is restarted
+        if: ${{ !cancelled() }}
+        run: |
+          Restart-Service BamDude
+          foreach ($i in 1..120) { try { Invoke-RestMethod http://127.0.0.1:8000/health; break } catch { Start-Sleep 2 } }
+          python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE ready 120
+          exit $LASTEXITCODE
+
+      - name: Back to the sidecars, and nothing is left running
+        if: ${{ !cancelled() }}
+        run: |
+          function wrappers { @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match 'slicer-wrapper') }
+          "running: $((wrappers).Count)"
+          python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE choose sidecar
+          foreach ($i in 1..90) { if (-not (wrappers)) { break }; Start-Sleep 2 }
+          "running after the choice: $((wrappers).Count)"
+          if (wrappers) { throw 'a slicing service is still running' }
+          python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE choose installed
+          python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE ready 60
+          Stop-Service BamDude
+          Start-Sleep 3
+          Get-Process node, bambu-studio, orca-slicer, python -ErrorAction SilentlyContinue | Format-Table Id, Name, StartTime
+          if (wrappers) { throw 'a slicing service outlived BamDude' }
+          '-- left in the working folder'; Get-ChildItem C:\ProgramData\BamDude\data\slicer-local -Recurse -Depth 2 | Select-Object -Expand FullName
+
+      - name: OrcaSlicer is uninstalled while it is the chosen one
+        if: ${{ !cancelled() }}
+        run: |
+          Start-Service BamDude
+          foreach ($i in 1..120) { try { Invoke-RestMethod http://127.0.0.1:8000/health; break } catch { Start-Sleep 2 } }
+          Start-Process 'C:\Program Files\OrcaSlicer\Uninstall.exe' -ArgumentList '/S' -Wait
+          foreach ($i in 1..60) {
+            $said = python wrapper/tests/bamdude-windows/bamdude.py --state $env:STATE sources | ConvertFrom-Json
+            if ($said.orcaslicer.installed.state -eq 'not_found') { break }; Start-Sleep 2
+          }
+          $said.orcaslicer.installed | Format-List; $said.bambu_studio.installed | Format-List state, version
+          if ($said.orcaslicer.installed.state -ne 'not_found' -or $said.bambu_studio.installed.state -ne 'ready') { exit 1 }
+
+      - name: What BamDude logged
+        if: always()
+        run: |
+          Get-ChildItem C:\ProgramData\BamDude\logs -File | Select-Object Name, Length
+          Get-ChildItem C:\ProgramData\BamDude\logs -File -Filter '*.log' | ForEach-Object { Select-String -Path $_.FullName -Pattern 'local_slicer|slicer_api|ERROR|Traceback' | Select-Object -Last 120 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(260, $_.Line.Length)) } }
