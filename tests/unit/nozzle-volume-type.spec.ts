@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildSliceArgs,
   parseNozzleVolumeType,
@@ -70,11 +70,15 @@ describe("parseNozzleVolumeType", () => {
 
 describe("parseNozzleVolumeType by the slicer", () => {
   // Every flow class the slicer's own enum parses, minus Hybrid (a profile's
-  // mixed slots, never one extruder's flow). The flavor is SLICER_FLAVOR's.
+  // mixed slots, never one extruder's flow). The flavor is SLICER_FLAVOR's,
+  // which the images of both slicers set: unset here for the default.
+  afterEach(() => void vi.unstubAllEnvs());
+
   it("Bambu Studio takes every BS flow name", () => {
     expect(
       parseNozzleVolumeType({ nozzleVolumeType: "tpu high flow,E3D High Flow" }, "bambu"),
     ).toEqual(["TPU High Flow", "E3D High Flow"]);
+    vi.stubEnv("SLICER_FLAVOR", undefined);
     expect(parseNozzleVolumeType({ nozzleVolumeType: "TPU285" }, undefined)).toEqual(["TPU285"]);
   });
 

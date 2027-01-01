@@ -1,4 +1,4 @@
-FROM node:22-bookworm AS build
+FROM node:26-bookworm AS build
 
 ARG ORCA_VERSION=2.5.5
 ARG TARGETARCH
@@ -78,8 +78,8 @@ RUN npm prune --omit=dev
 
 FROM ubuntu:24.04
 
-# NodeSource's nodejs package bundles npm and corepack. The image runs only
-# "node app/dist/index.js", so they come out: less to scan and to patch
+# NodeSource's nodejs package bundles npm. The image runs only
+# "node app/dist/index.js", so it comes out: less to scan and to patch
 # (bambuddy#3530). test_e2e.sh starts vitest with node for the same reason.
 
 RUN apt-get update \
@@ -88,7 +88,7 @@ RUN apt-get update \
 	curl ca-certificates gnupg \
 	&& mkdir -p /etc/apt/keyrings \
 	&& curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
-	&& echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
+	&& echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_26.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
 	&& apt-get update \
 	&& apt-get install -y --no-install-recommends \
 	nodejs \
@@ -98,8 +98,7 @@ RUN apt-get update \
 	libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
 	libwebkit2gtk-4.1-0 \
 	&& update-ca-certificates \
-	&& rm -rf /usr/lib/node_modules/npm /usr/lib/node_modules/corepack \
-		/usr/bin/npm /usr/bin/npx /usr/bin/corepack \
+	&& rm -rf /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx \
 	&& rm -rf /var/lib/apt/lists/*
 
 
