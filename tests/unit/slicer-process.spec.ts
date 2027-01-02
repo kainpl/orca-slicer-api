@@ -99,7 +99,8 @@ describe("runSlicer", () => {
     } finally {
       slicersGiveWay(false);
     }
-  });
+    // Two programs started one after the other: seconds each on a busy computer.
+  }, 30_000);
 
   it("a program that is not there is its own failure", async () => {
     await expect(runSlicer(path.join(dir, "nothing"), [], { tmpDir: dir })).rejects.toThrow(/ENOENT/);
