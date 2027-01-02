@@ -1,14 +1,13 @@
 import { execFile } from "child_process";
 import { promises as fs } from "fs";
 import * as path from "path";
-import { SIDECAR_VERSION } from "../../version";
+import { IDENTITY, type Identity } from "../../identity";
 
-export interface HealthCheck {
+// The identity is this wrapper's; the slicer's own version is
+// `checks.orcaslicer.version`.
+export interface HealthCheck extends Identity {
   status: "healthy" | "unhealthy";
   timestamp: string;
-  // This wrapper's code version (src/version.ts). The slicer's own version
-  // is `checks.orcaslicer.version`.
-  sidecarVersion: number;
   checks: {
     orcaslicer: {
       available: boolean;
@@ -129,7 +128,7 @@ export async function checkHealth(): Promise<HealthCheck> {
   return {
     status,
     timestamp,
-    sidecarVersion: SIDECAR_VERSION,
+    ...IDENTITY,
     checks,
   };
 }

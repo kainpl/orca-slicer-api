@@ -1,6 +1,6 @@
 import express from "express";
 import { checkHealth } from "./health.service";
-import { SIDECAR_VERSION } from "../../version";
+import { IDENTITY } from "../../identity";
 
 const router = express.Router();
 
@@ -16,7 +16,7 @@ router.get("/", async (req, res) => {
     res.status(503).json({
       status: "unhealthy",
       timestamp: new Date().toISOString(),
-      sidecarVersion: SIDECAR_VERSION,
+      ...IDENTITY,
       error: error instanceof Error ? error.message : String(error),
     });
   }

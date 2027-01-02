@@ -74,8 +74,8 @@ const licenses = [
   }),
 ].join("\n");
 
-const version = Number(/^export const SIDECAR_VERSION = (\d+);$/m.exec(readFileSync(path.join(root, "src/version.ts"), "utf-8"))?.[1]);
-if (!Number.isInteger(version)) throw new Error("src/version.ts names no SIDECAR_VERSION");
+const version = /^export const SIDECAR_VERSION = "(\d+\.\d+\.\d+)";$/m.exec(readFileSync(path.join(root, "src/version.ts"), "utf-8"))?.[1];
+if (!version) throw new Error("src/version.ts names no SIDECAR_VERSION");
 
 mkdirSync(out, { recursive: true });
 writeFileSync(path.join(out, "slicer-wrapper.mjs"), outputFiles[0].text);

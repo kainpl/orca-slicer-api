@@ -181,12 +181,15 @@ The resolver runs automatically on every uploaded or stored profile that has an 
 
 ## Wrapper version
 
-`GET /health` reports `sidecarVersion` beside the slicer's own version
-(`checks.orcaslicer.version`). It is the version of this wrapper's code — a
-whole number in `src/version.ts`, raised by hand whenever something a caller
-can depend on is added or changed, with a line there saying what. A caller
-that needs a behaviour compares it with the number it needs; an image that
-reports none predates it and counts as older.
+`GET /health` reports, beside the slicer's own version
+(`checks.orcaslicer.version`):
+
+| Field | Meaning |
+|---|---|
+| `apiVersion` | The version of this wrapper's code, `x.y.z`: `SIDECAR_VERSION` in `src/version.ts`, raised by hand. `y` moves whenever something a caller can depend on is added or changed, with a line there saying what; `z` for anything else. A caller that needs a behaviour compares it with the version it needs |
+| `nodeVersion` | The Node.js the service runs on |
+| `commit` | The commit the image was built from. Absent when the build had no `.git`: a build from a git address needs the build argument `BUILDKIT_CONTEXT_KEEP_GIT_DIR=1` |
+| `sidecarVersion` | What `apiVersion` was before 1.10.0: a whole number, `9` for 1.9.0. It stays at `10` for callers that read it. An image that reports neither is older than every version |
 
 ## Security
 
@@ -203,7 +206,7 @@ It is configured by its environment:
 | Variable | Meaning |
 |---|---|
 | `SIDECAR_TOKEN` | Required. Every request must carry it in `X-Sidecar-Token`; any other is answered 401 |
-| `READY_FILE` | Required. Written once the service listens: `{"port": …, "sidecarVersion": …}`. The system chooses the port |
+| `READY_FILE` | Required. Written once the service listens: `{"port": …, "apiVersion": …, "nodeVersion": …}`. The system chooses the port |
 | `ORCASLICER_PATH` | The slicer's executable |
 | `SLICER_VERSION` | Its version, for `/health`; `--help` is then not run (OrcaSlicer's Windows build prints nothing to it) |
 | `SLICER_FLAVOR`, `DATA_PATH`, `BUNDLED_PROFILES_PATH`, `FILAMENT_LIBRARY_PATH` | As in the container |

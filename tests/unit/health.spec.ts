@@ -92,7 +92,7 @@ describe("the slicer check of GET /health", () => {
     );
     const health = await checkHealth();
     expect(health.status).toBe("unhealthy");
-    expect(health.sidecarVersion).toBe(SIDECAR_VERSION);
+    expect(health.apiVersion).toBe(SIDECAR_VERSION);
     expect(health.checks.orcaslicer.available).toBe(false);
     expect(health.checks.orcaslicer.error).toContain("timed out");
   });

@@ -53,7 +53,8 @@ describe("the packed service", () => {
     const answer = await fetch(`${url}/health`, { headers: { "X-Sidecar-Token": "t" } });
     expect(answer.status).toBe(200);
     expect(await answer.json()).toMatchObject({
-      sidecarVersion: SIDECAR_VERSION,
+      apiVersion: SIDECAR_VERSION,
+      nodeVersion: process.versions.node,
       checks: { orcaslicer: { available: true, version: "2.5.4" } },
     });
   });

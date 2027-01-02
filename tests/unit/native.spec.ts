@@ -32,7 +32,7 @@ beforeAll(async () => {
     await new Promise((done) => setTimeout(done, 25));
   }
   const ready = JSON.parse(readFileSync(path.join(dir, "ready.json"), "utf-8"));
-  expect(ready.sidecarVersion).toBe(SIDECAR_VERSION);
+  expect(ready.apiVersion).toBe(SIDECAR_VERSION);
   request = supertest(`http://127.0.0.1:${ready.port}`);
 });
 
@@ -69,7 +69,7 @@ describe("the service BamDude starts itself", () => {
     expect(answer.status).toBe(200);
     expect(answer.body).toMatchObject({
       status: "healthy",
-      sidecarVersion: SIDECAR_VERSION,
+      apiVersion: SIDECAR_VERSION,
       checks: { orcaslicer: { available: true, version: "2.5.4" } },
     });
   });

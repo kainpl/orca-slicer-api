@@ -13,12 +13,13 @@ vi.mock("../../src/routes/health/health.service", () => ({
 // The setup file has loaded the app with the real service already.
 vi.resetModules();
 const { configureApp } = await import("../../src/index");
-const { SIDECAR_VERSION } = await import("../../src/version");
+const { SIDECAR_NUMBER, SIDECAR_VERSION } = await import("../../src/version");
 
 describe("GET /health when the check itself fails", () => {
   it("answers 503 with the wrapper's version", async () => {
     const res = await supertest(configureApp()).get("/health").expect(503);
-    expect(res.body.sidecarVersion).toBe(SIDECAR_VERSION);
+    expect(res.body.apiVersion).toBe(SIDECAR_VERSION);
+    expect(res.body.sidecarVersion).toBe(SIDECAR_NUMBER);
     expect(res.body.status).toBe("unhealthy");
     expect(res.body.error).toContain("disk vanished");
   });

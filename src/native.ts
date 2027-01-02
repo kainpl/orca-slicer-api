@@ -15,7 +15,7 @@ import { slicersGiveWay } from "./routes/slicing/slicer-process";
 import health from "./routes/health/route";
 import profiles from "./routes/profiles/route";
 import slicing from "./routes/slicing/route";
-import { SIDECAR_VERSION } from "./version";
+import { IDENTITY } from "./identity";
 
 export function configureNativeApp(token: string) {
   const app = express();
@@ -31,7 +31,7 @@ export function configureNativeApp(token: string) {
 
 /** Say where the service listens, whole or not at all: the reader polls for the file. */
 export function writeReadyFile(file: string, port: number): void {
-  writeFileSync(`${file}.tmp`, JSON.stringify({ port, sidecarVersion: SIDECAR_VERSION }));
+  writeFileSync(`${file}.tmp`, JSON.stringify({ port, ...IDENTITY }));
   renameSync(`${file}.tmp`, file);
 }
 

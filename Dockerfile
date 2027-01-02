@@ -69,7 +69,11 @@ RUN npm ci
 
 COPY . .
 
-RUN npm run build
+# GET /health names the commit this image is built from. A build from a git
+# address has .git only with the build argument BUILDKIT_CONTEXT_KEEP_GIT_DIR=1
+# (BamDude's compose file passes it); without .git no commit is named.
+RUN npm run build \
+	&& { git rev-parse HEAD > dist/src/commit || rm -f dist/src/commit; }
 
 # The runtime stage copies node_modules as it is, so drop the build, lint and
 # test toolchain (tsc, eslint, vitest, vite) first: the API runs on the

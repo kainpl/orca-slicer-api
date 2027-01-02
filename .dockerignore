@@ -1,5 +1,4 @@
 .tests
-.git
 .gitignore
 Dockerfile
 .dockerignore
